@@ -10,7 +10,7 @@ import { t, plural } from '../i18n.js'
 // background, every line simply ending. Colour accents are few: a yellow sun and
 // white clouds, or in winter a white sun and blue clouds, plus the orange travellers. The road runs at an
 // isometric angle. The car itself is a real photo from Sixt (set `isoImage` on each
-// car in catalog.js); until then a dashed outline marks its spot.
+// car, see trip/isoCars.js); every car gets one, a similar car's if Sixt has none.
 
 const W = 360
 const H = 300
@@ -19,7 +19,6 @@ const CY = 168
 const COS = 0.866
 
 const INK = '#ece7df'
-const SOFT = '#8a847b'
 const BG = '#161513' // the page colour behind the drawing
 const CYAN = '#2fb8d6'
 const SUN = '#f2bf1a'
@@ -62,6 +61,8 @@ const SWAP_MS = 1300
 
 // Size of the stick figures in this view.
 const FIGURE_SCALE = 0.7
+// Waiting children, relative to an adult.
+const CHILD_SCALE = 0.7
 // Fixed nudges [x, y] and turns per traveller, so the group doesn't stand in a perfect row.
 const SCATTER = [[0, 0], [1, 6], [4, -3], [2, 5], [5, 8], [1, -2], [4, 5], [0, 1]]
 const TURN = [0, 1, 0, -1, 1, 0, -1, 0]
@@ -257,9 +258,10 @@ function Backdrop({ mode }) {
 // option / options / onNext: which of the cars that fit is shown; onNext selects the next one.
 export default function IsoScene({ trip, resolved, children, allAboard = false, warning = null, option = 0, options = 1, onNext }) {
   const { car: given } = resolved
-  // A photo loaded from sixt.com that fails (offline, blocked) falls back to the dashed outline.
+  // A photo loaded from sixt.com that fails (offline, blocked) is replaced by the bundled
+  // photo of a similar car (isoFallback, see isoCars.js), so there is always a car on the road.
   const [badPhoto, setBadPhoto] = useState('')
-  const car = given.isoImage && given.isoImage === badPhoto ? { ...given, isoImage: null } : given
+  const car = given.isoImage && given.isoImage === badPhoto && given.isoFallback ? { ...given, ...given.isoFallback } : given
   const pack = useMemo(() => {
     const p = packCar(trip, resolved)
     return allAboard ? { ...p, overflow: [] } : p
@@ -274,14 +276,16 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
   // Travel party: who fits stands in a row in front of the car, the rest waits apart.
   const PV = 72
   const people = trip.adults + trip.children.length
-  const left = pack.overflow.filter((o) => o.kind === 'adult' || o.kind === 'child').length
+  const waiting = pack.overflow.filter((o) => o.kind === 'adult' || o.kind === 'child')
+  const left = waiting.length
   const bagsLeft = pack.overflow.filter((o) => o.kind !== 'adult' && o.kind !== 'child')
   const party = []
   let u = -46
   const step = 14 // spacing between travellers
   // Everyone with a seat (and the dog) is in the car, so only people without a seat stand outside.
   const waitStart = u
-  for (let i = 0; i < left; i++) { party.push({ u, waiting: true }); u += step }
+  // Waiting children are drawn smaller than adults and stand a little closer together.
+  for (const w of waiting) { const child = w.kind === 'child'; party.push({ u, waiting: true, child }); u += child ? step * 0.8 : step }
   const bagSpots = bagsLeft.slice(0, 6).map((b, i) => ({ ...b, at: at(u + (i % 3) * 11, PV - 2 + Math.floor(i / 3) * 10) }))
 
   const place = trip.to ? CITIES[trip.to].name : null
@@ -291,19 +295,10 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
   // that still have empty space around the car
   const carW = 236 * car.length * (car.isoImage ? car.isoScale || 1 : 1)
   const carH = carW * (car.isoAspect || 0.55)
-  let carX, carY, foot
   // Photo position: the tyres sit just inside the near edge of the road.
   const ground = car.isoGround || [0.12, 0.8]
   // Lined up with the road
-  carX = 189
-  carY = roadY(carX, -7)
-  {
-    const len = 64 * car.length
-    const d = [1 / Math.hypot(1, ROAD.slope), ROAD.slope / Math.hypot(1, ROAD.slope)]
-    const across = [-9, 17]
-    const pt = (sl, sa) => [carX + d[0] * len * sl + across[0] * sa, carY + d[1] * len * sl + across[1] * sa]
-    foot = [pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)]
-  }
+  const carX = 189
 
   const photoX = carX - carW / 2
   const photoY = roadY(photoX + ground[0] * carW, ROAD.bottom) - 2 - ROAD.carLift - ground[1] * carH
@@ -324,14 +319,10 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
     return photoY + f * carH + 3
   }
 
+  // isoFor() always gives a photo; a car without one (shouldn't happen) is left out, never a placeholder.
   const carShape = car.isoImage
     ? <image href={car.isoImage} x={photoX} y={photoY} width={carW} height={carH} preserveAspectRatio="xMidYMax meet" onError={() => setBadPhoto(car.isoImage)} />
-    : (
-      <g>
-        <path d={`M${foot.map((p) => p.join(' ')).join(' L')} Z`} fill="none" stroke={SOFT} strokeWidth={1.5} strokeDasharray="5 5" />
-        <text x={carX} y={carY + 4} textAnchor="middle" className="iso-note">{t('car photo')}</text>
-      </g>
-    )
+    : null
 
   // Swiping through the cars that fit. The car on screen drives off (kept as it looked) while
   // onNext selects the next one, which drives in.
@@ -424,7 +415,7 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
               </g>
             )
           }
-          return <StickFigure key={i} x={x} y={y} scale={FIGURE_SCALE} facing={p.waiting ? -1 : TURN[i % TURN.length]} mood={p.waiting ? 'waiting' : 'happy'} waiting={p.waiting} delay={i * 1.7} />
+          return <StickFigure key={i} x={x} y={y} scale={FIGURE_SCALE * (p.child ? CHILD_SCALE : 1)} facing={p.waiting ? -1 : TURN[i % TURN.length]} mood={p.waiting ? 'waiting' : 'happy'} waiting={p.waiting} delay={i * 1.7} />
         })}
 
       </svg>
