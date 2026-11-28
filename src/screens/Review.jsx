@@ -16,14 +16,19 @@ function deltaLabel(label) {
   if (!m) return label || ''
   return `${m[1] ? '−' : '+'}${eur(parseFloat(m[2].replace(',', '.')))}${/day|tag/i.test(m[3] || '') ? t('/day') : t(' once')}`
 }
-// Extras grouped by what they are for. Anything unknown lands in "More".
+// Extras grouped by what they are for, in this order; inside a group, in the order listed here.
+// Codes are Sixt's (checked at Munich Airport): BS baby seat, CS child seat, BO booster,
+// VB pet pass, NG GPS/CarPlay, CM comfort features (parking aid, Bluetooth), TR trailer coupling,
+// AD additional driver, M1 priority service, C2 terminal drop-off, FF refuelling, SR ski rack,
+// SC snow chains, S5 / S4 cancellation options, UF cross-border driving. Protection items are
+// recognised by is_protection. Anything unknown lands in "More".
 const EXTRA_GROUPS = [
-  { id: 'family', title: 'Kids & family', codes: ['CS', 'BS', 'BO'] },
-  { id: 'winter', title: 'Winter & mountains', codes: ['SC', 'SR'] },
-  { id: 'road', title: 'On the road', codes: ['AD', 'UF', 'NG', 'VB'] },
-  { id: 'service', title: 'Service & convenience', codes: ['M1', 'C2', 'FF'] },
-  { id: 'flex', title: 'Flexibility', codes: ['S4', 'S5'] },
-  { id: 'cover', title: 'Extra protection', codes: [], test: (a) => a.is_protection },
+  { id: 'family', title: 'Children & pets', codes: ['BS', 'CS', 'BO', 'VB'] },
+  { id: 'car', title: 'Car features', codes: ['NG', 'CM', 'TR'] },
+  { id: 'comfort', title: 'Comfort', codes: ['AD', 'M1', 'C2', 'FF'] },
+  { id: 'winter', title: 'Winter', codes: ['SR', 'SC'] },
+  { id: 'cover', title: 'Individual protection', codes: ['LD', 'TG', 'BQ', 'BC', 'BE', 'BF'], test: (a) => a.is_protection },
+  { id: 'flex', title: 'Flexibility', codes: ['S5', 'S4', 'UF'] },
 ]
 const KIDS = ['CS', 'BS', 'BO']
 function groupExtras(addons) {
