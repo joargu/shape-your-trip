@@ -1,4 +1,4 @@
-.iso { touch-action: pan-y; user-select: none; }
+.iso { touch-action: pan-y; user-select: none; position: relative; }
 .iso svg { display: block; width: 100%; height: auto; overflow: hidden; }
 /* Car swap: moves along the road (it drops 0.119 for every unit it moves right). */
 .iso .car-drive { transform-box: view-box; }
@@ -78,3 +78,17 @@
 .nofit-plan { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
 .nofit-plan ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .nofit-plan li span { display: block; color: var(--muted); }
+
+/* Arrows to step through the cars that fit, over the left and right edge of the drawing */
+.iso-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgba(22, 21, 19, 0.82); color: var(--fg); font-size: 26px; line-height: 1; padding: 0 0 3px; display: grid; place-items: center; backdrop-filter: blur(4px); }
+.iso.has-arrows { padding: 0 48px; } /* the arrows sit in these side margins, beside the picture, not on it */
+.iso-arrow.prev { left: 0; }
+.iso-arrow.next { right: 0; }
+.iso-arrow:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.iso-arrow:disabled { opacity: 0.4; }
+
+.iso .car-click { cursor: pointer; outline: none; }
+.iso .car-click:hover, .iso .car-click:focus-visible { filter: drop-shadow(0 0 6px rgba(255, 95, 0, 0.7)); }
+
+/* Keep the drawing a moderate size and centred instead of stretching across the whole step */
+.trip-view .iso { max-width: 620px; margin: 0 auto; }

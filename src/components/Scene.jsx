@@ -20,8 +20,8 @@ const BODY_H = 176
 const SEAT_ROWS = { 2: [2], 3: [2, 2], 4: [2, 2], 5: [2, 3], 6: [2, 2, 2], 7: [2, 2, 3], 8: [2, 3, 3], 9: [3, 3, 3] }
 
 function layoutSeats(car, x0, bodyW) {
-  const hood = 104
-  const rowW = 94
+  const hood = 76
+  const rowW = 80
   // Seats per row, front row first. Live Sixt cars run from 2-seaters to 9-seat vans.
   const perRow = SEAT_ROWS[Math.min(9, Math.max(2, car.seats || 5))]
   const rows = perRow.length
@@ -130,7 +130,7 @@ function Bag({ x, y, w, h, kind, onClick, bad }) {
 // Who sits where, what goes in the trunk and roof box, and what is left over.
 export function packCar(trip, resolved) {
   const { car, roofBox, fit } = resolved
-  const bodyW = 600 * car.length
+  const bodyW = 520 * car.length
   const { seats, cabinStart, cabinEnd } = layoutSeats(car, 0, bodyW)
   const people = placePeople(trip, seats)
   const items = []

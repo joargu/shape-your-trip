@@ -9,16 +9,16 @@ import { t } from '../i18n.js'
 // To move it to another screen, move the <TripView ... /> line.
 // live comes from useLiveCar (trip/liveCar.js): the selected Sixt car and the others that fit.
 // onEdit(patch) changes the trip (used to undo); days is the rental length, for rough prices.
-export default function TripView({ trip, live, days, onEdit }) {
+export default function TripView({ trip, live, days, onEdit, season, onChoose, bare = false }) {
   const { resolved, state } = live
   // Warn only once Sixt has answered (or can't be reached), not while it's still looking.
   const noCarFits = !!resolved.noCarFits && state !== 'loading'
 
   const view = useMemo(() => ({
-    // Skis mean a winter landscape when no mode was chosen.
-    trip: { ...trip, mode: trip.mode || (trip.skis > 0 ? 'winter' : null) },
+    // The season toggle sets the landscape: snow in winter, the summer scene otherwise (or the beach if chosen).
+    trip: { ...trip, mode: season === 'winter' ? 'winter' : (trip.mode === 'beach' ? 'beach' : null) },
     resolved: { ...resolved, car: { ...resolved.car, ...isoFor(resolved.car) }, noCarFits },
-  }), [trip, resolved, noCarFits])
+  }), [trip, resolved, noCarFits, season])
 
   // The last trip that fit in one car, so "Undo" can put it back.
   const lastFit = useRef(trip)
@@ -32,11 +32,11 @@ export default function TripView({ trip, live, days, onEdit }) {
     : null
 
   return (
-    <div className="panel-box trip-view">
-      <h3>{t('Your trip')}</h3>
+    <div className={bare ? 'trip-view bare' : 'panel-box trip-view'}>
+      {!bare && <h3>{t('Your trip')}</h3>}
       <IsoScene
         trip={view.trip} resolved={view.resolved} allAboard={state === 'loading'} warning={warning}
-        option={live.option} options={live.options} onNext={live.next}
+        option={live.option} options={live.options} onNext={live.next} onPrev={live.prev} onChoose={onChoose}
       >
         {onEdit && (
           <NoFitHelp

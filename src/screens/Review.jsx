@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import BackButton from '../components/BackButton.jsx'
 import CarImage from '../components/CarImage.jsx'
 import { Chevron } from '../components/Icons.jsx'
 import {
@@ -200,7 +201,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone, onEx
   const langRef = useRef(lang)
   const [cur, setCur] = useState(offer)
   const [st, setSt] = useState({ phase: 'loading', mileage: [], packages: [], addons: [], summary: null, total: null, busy: false, error: '' })
-  const [open, setOpen] = useState({ mileage: false, protect: false, extras: false, driver: true })
+  const [open, setOpen] = useState({ mileage: true, protect: true, extras: true, driver: true })
   const [driver, setDriverState] = useState(EMPTY_DRIVER)
   const [toast, setToast] = useState('')
   const [confirm, setConfirm] = useState(null)
@@ -349,7 +350,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone, onEx
 
   return (
     <section className="s-review">
-      <div className="eyebrow">{t('Step 3 of 3')}</div>
+      <div className="steprow"><BackButton onClick={onBack} /><div className="eyebrow">{t('Step 3 of 3')}</div></div>
       <h1>{t('Review and book')}</h1>
       <p className="lede">{t('We picked sensible defaults. Open any section to change it, and the total updates as you go.')}</p>
 

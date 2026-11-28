@@ -14,6 +14,8 @@ import { t, plural } from '../i18n.js'
 
 const W = 360
 const H = 300
+const VIEW_TOP = H * 0.03 // the top 3% of the drawing is cropped off
+const VIEW_H = H * 0.77 // ...and the bottom 20%, leaving 77% of the height
 const CX = 180
 const CY = 168
 const COS = 0.866
@@ -256,7 +258,7 @@ function Backdrop({ mode }) {
 // allAboard: a bigger car exists (e.g. a live Sixt offer), so nobody waits beside the car.
 // warning: replaces the built-in "no car fits" text.
 // option / options / onNext: which of the cars that fit is shown; onNext selects the next one.
-export default function IsoScene({ trip, resolved, children, allAboard = false, warning = null, option = 0, options = 1, onNext }) {
+export default function IsoScene({ trip, resolved, children, allAboard = false, warning = null, option = 0, options = 1, onNext, onPrev, onChoose }) {
   const { car: given } = resolved
   // A photo loaded from sixt.com that fails (offline, blocked) is replaced by the bundled
   // photo of a similar car (isoFallback, see isoCars.js), so there is always a car on the road.
@@ -330,22 +332,43 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
   const startX = useRef(null)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
-  const nextCar = () => {
-    if (swap || options < 2 || !onNext) return
+  const swapTo = (fn) => {
+    if (swap || options < 2 || !fn) return
     setSwap({ id: Date.now(), out: carShape })
-    onNext()
+    fn()
     timer.current = setTimeout(() => setSwap(null), SWAP_MS)
   }
+  // The car changed from outside (picked from the list): slide the new one in like an arrow press.
+  const shown = useRef({ id: car.id, shape: carShape })
+  useEffect(() => {
+    if (shown.current.id !== car.id && !swap) {
+      setSwap({ id: Date.now(), out: shown.current.shape })
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setSwap(null), SWAP_MS)
+    }
+    shown.current = { id: car.id, shape: carShape }
+  }) // eslint-disable-line react-hooks/exhaustive-deps
+  const nextCar = () => swapTo(onNext)
+  const prevCar = () => swapTo(onPrev || onNext)
   const onPointerDown = (e) => { startX.current = e.clientX }
+  const swiped = useRef(false) // a swipe also ends with a click on the car; that click must not choose it
   const onPointerUp = (e) => {
     if (startX.current == null) return
-    if (Math.abs(e.clientX - startX.current) > 40) nextCar()
+    swiped.current = Math.abs(e.clientX - startX.current) > 40
+    if (swiped.current) nextCar()
     startX.current = null
   }
+  const choose = () => { if (swiped.current) { swiped.current = false; return } if (onChoose && !swap) onChoose() }
 
   return (
-    <div className="iso" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { startX.current = null }}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${place ? t('Your trip to {place}', { place }) : t('Your trip')}: ${plural(people, 'the car with 1 traveller', 'the car with {n} travellers')}${left ? t(', {n} without a seat', { n: left }) : ''}`}>
+    <div className={`iso ${options > 1 ? 'has-arrows' : ''}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { startX.current = null }}>
+      {options > 1 && (
+        <>
+          <button type="button" className="iso-arrow prev" onClick={prevCar} disabled={!!swap} aria-label={t('Previous car')}>‹</button>
+          <button type="button" className="iso-arrow next" onClick={nextCar} disabled={!!swap} aria-label={t('Next car')}>›</button>
+        </>
+      )}
+      <svg viewBox={`0 ${VIEW_TOP} ${W} ${VIEW_H}`} role="img" aria-label={`${place ? t('Your trip to {place}', { place }) : t('Your trip')}: ${plural(people, 'the car with 1 traveller', 'the car with {n} travellers')}${left ? t(', {n} without a seat', { n: left }) : ''}`}>
         <g fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <Sky mode={mode} />
           <Backdrop mode={mode} />
@@ -375,7 +398,10 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
               <g className="car-drive car-in">{carShape}</g>
             </g>
           )
-          : <g>{carShape}</g>}
+          : onChoose
+            ? <g className="car-click" role="button" tabIndex={0} aria-label={t('Choose this car')} onClick={choose}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoose() } }}>{carShape}</g>
+            : <g>{carShape}</g>}
 
         {/* A few flakes fall in front of the car, all the way down */}
         {mode === 'winter' && flakes
@@ -437,9 +463,11 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
       {options > 1 && (
         <div className="iso-swap">
           <span className="iso-count">{t('Option {n} of {total}', { n: option + 1, total: options })}</span>
-          <span className="iso-hint">{t('Swipe for another car')}</span>
-          <button type="button" className="iso-next" onClick={nextCar} disabled={!!swap || options < 2 || !onNext}>{t('Next car')} →</button>
+          <span className="iso-hint">{t('Tap the arrows for another car or click the car to select it')}</span>
         </div>
+      )}
+      {options <= 1 && onChoose && !resolved.noCarFits && (
+        <div className="iso-swap"><span className="iso-hint">{t('Click the car to select it')}</span></div>
       )}
     </div>
   )

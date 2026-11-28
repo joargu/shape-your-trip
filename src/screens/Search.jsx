@@ -1,13 +1,9 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import Scene from '../components/Scene.jsx'
-import { PackingTray } from '../components/Controls.jsx'
-import TripView from '../components/TripView.jsx'
-import { useLiveCar } from '../trip/liveCar.js'
 import { Spark, Info } from '../components/Icons.jsx'
 import { getOffers, offerArgs, perDay } from '../api/sixt.js'
 import { constraints, toFilters, needs, GROUP_LABEL } from '../search/offers.js'
 import { iso, addDays, parseIso, dayCount } from '../search/parse.js'
-import { t, plural, useLang, niceDate, locale } from '../i18n.js'
+import { t, plural, useLang, niceDate, locale, getLang } from '../i18n.js'
 
 const EXAMPLES = [
   ['Cheapest electric, next weekend', 'Cheapest electric car at Munich Airport next weekend'],
@@ -62,10 +58,16 @@ function useDayPrices(loc, pax, len, time, days) {
   return prices
 }
 
-function Calendar({ search, setSearch, loc, pax }) {
+function Calendar({ search, setSearch, loc, pax, monthOffset = 0 }) {
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }, [])
   const start = useMemo(() => addDays(today, -((today.getDay() + 6) % 7)), [today])
-  const days = useMemo(() => Array.from({ length: 21 }, (_, i) => iso(addDays(start, i))).filter((d) => parseIso(d) >= today), [start, today])
+  // This month's view is a rolling window from today; the arrows then step through whole calendar months.
+  const days = useMemo(() => {
+    if (monthOffset === 0) return Array.from({ length: 21 }, (_, i) => iso(addDays(start, i))).filter((d) => parseIso(d) >= today)
+    const first = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1)
+    const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+    return Array.from({ length: count }, (_, i) => iso(addDays(first, i)))
+  }, [start, today, monthOffset])
   const len = dayCount(search.from, search.to)
   const prices = useDayPrices(loc, pax, len, search.time, days)
   const known = Object.values(prices).filter((v) => v > 0)
@@ -117,6 +119,7 @@ function Chip({ cls = '', k, children, onRemove, assumed }) {
 
 export default function Search({ text, onText, search, setSearch, want, setWant, trip, resolved, onAdd, onRemove, onFind, loc, locError, edit }) {
   useLang()
+  const [monthOffset, setMonthOffset] = useState(0)
   const n = needs(trip)
   const A = (k) => search.assumed.has(k)
   const setField = (field, assumedKey) => (e) => {
@@ -130,9 +133,6 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
   }
   const off = (k, v = false) => () => setWant((w) => ({ ...w, [k]: v }))
 
-  // The car shown here is the selected live Sixt offer (see trip/liveCar.js); the built-in list is the fallback.
-  const live = useLiveCar(loc, search, trip, want, resolved)
-  const shown = live.resolved
 
   const cs = constraints(trip, want)
   const apiArgs = loc ? offerArgs({ loc, from: search.from, to: search.to, time: search.time, filters: toFilters(cs, want.cheapest) }) : null
@@ -141,7 +141,6 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
   return (
     <section className="s-search">
       <div className="hero">
-        <div className="eyebrow">{t('Car rental')}</div>
         <h1>{t('Say where and when. Show us who’s coming.')}</h1>
         <p className="lede">{t('Type it the way you’d text a friend, then pack the car below. We turn both into a live search you can tweak.')}</p>
       </div>
@@ -175,37 +174,23 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
       </div>
 
       <div className="search-grid">
-        <div className="pair">
-        <div className="stage">
-          <div className="stage-head">
-            <div>
-              <div className="eyebrow">{t('Your car, seen from above')}</div>
-              <div className="stage-title">{shown.roofBox ? t('{car} + roof box', { car: t(shown.car.name) }) : t(shown.car.name)}</div>
-            </div>
-            <div className={`fit-pill ${shown.fit.ok ? 'ok' : 'bad'}`}>{shown.fit.ok ? t('Everything fits') : shown.fit.problems[0]}</div>
-          </div>
-          <Scene trip={trip} resolved={shown} onAdd={onAdd} onRemove={onRemove} />
-          <p className="hint">{t('Drag items into the car or use + and −. Click anything in the car to take it out.')}</p>
-        </div>
-
-        <div className="panel-box party-panel">
-          <h3>{t('Who and what is coming')}</h3>
-          <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
-          <p className="note">{n.bags ? t('We’ll look for cars with {pax}+ seats and room for {bags}+ bags.', { pax: n.pax, bags: n.bags }) : t('We’ll look for cars with {pax}+ seats.', { pax: n.pax })}</p>
-        </div>
-        </div>
-
         <div className="pair stacked">
         <div className="panel-box">
-          <h3>{t('Prices by pickup day')} <span className="note">{t('· cheapest car, per day')}</span></h3>
-          <Calendar search={search} setSearch={setSearch} loc={loc} pax={n.pax} />
+          <div className="cal-head">
+            <h3>{t('Prices by pickup day')} <span className="note">{t('· cheapest car, per day')}</span></h3>
+            <div className="cal-nav">
+              <button type="button" onClick={() => setMonthOffset((m) => Math.max(0, m - 1))} disabled={monthOffset === 0} aria-label={t('Previous month')}>‹</button>
+              <button type="button" onClick={() => setMonthOffset((m) => Math.min(11, m + 1))} disabled={monthOffset >= 11} aria-label={t('Next month')}>›</button>
+            </div>
+          </div>
+          <Calendar search={search} setSearch={setSearch} loc={loc} pax={n.pax} monthOffset={monthOffset} />
         </div>
         <div className="panel-box">
           <h3>{t('Pickup & return')}</h3>
           {loc?.lat != null ? (
             <iframe
               className="map" title={t('Map of {title}', { title: loc.title })} loading="lazy"
-              src={`https://www.openstreetmap.org/export/embed.html?bbox=${loc.lng - 0.03}%2C${loc.lat - 0.017}%2C${loc.lng + 0.03}%2C${loc.lat + 0.017}&layer=mapnik&marker=${loc.lat}%2C${loc.lng}`}
+              src={`https://maps.google.com/maps?q=${loc.lat},${loc.lng}&z=14&hl=${getLang()}&output=embed`}
             />
           ) : <div className="map map-empty">{locError ? '' : t('Finding the branch…')}</div>}
           <p className="note">
@@ -214,8 +199,6 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
         </div>
         </div>
       </div>
-
-      <TripView trip={trip} live={live} days={dayCount(search.from, search.to)} onEdit={edit} />
 
       <details className="api"><summary>{t('Show the GetOffers call this search makes')}</summary>
         <pre>{apiArgs ? `GetOffers ${JSON.stringify(apiArgs, null, 2)}${clientSide.length ? `\n\n${t('// Done in the app after the call (GetOffers has no option for it):')}\n// ${clientSide.join(', ')}` : ''}` : t('Waiting for the branch to be resolved (SuggestLocations, then SelectLocation).')}</pre>

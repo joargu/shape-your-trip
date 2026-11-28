@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import BackButton from '../components/BackButton.jsx'
 import CarImage from '../components/CarImage.jsx'
+import Scene from '../components/Scene.jsx'
+import { PackingTray } from '../components/Controls.jsx'
+import TripView from '../components/TripView.jsx'
+import { useLiveCar } from '../trip/liveCar.js'
 import { Seat, Bag, Gear, Bolt, Info } from '../components/Icons.jsx'
 import { resolveLocation, perDay, totalOf } from '../api/sixt.js'
 import { findOffers, loadMore, needs } from '../search/offers.js'
@@ -25,13 +30,19 @@ function why(o, list, n) {
   return t('Best value for space: {bags} bags for {price} a day.', { bags: o.bags_count, price: fmt(perDay(o)) })
 }
 
-export default function Cars({ notice, onDismiss, search, trip, want, setWant, onPick, onEdit }) {
+export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTrip, notice, onDismiss, search, trip, want, setWant, onPick, onEdit }) {
   const [state, setState] = useState({ status: 'loading', result: null, error: '' })
   const [more, setMore] = useState(false)
+  const splitRef = useRef(null)
   const baseRef = useRef(null)
   const n = needs(trip)
   const days = dayCount(search.from, search.to)
   const lang = useLang()
+  // The same live car as before, now shown here as "Your trip"; the full list sits behind a button.
+  const live = useLiveCar(loc, search, trip, want, resolved)
+  const pickedOffer = live.state === 'live' ? live.resolved?.car?.offer : null
+  const pickedId = pickedOffer?.offer_id
+  const shown = live.resolved
   const key = JSON.stringify([search.place, search.from, search.to, search.time, n, want, lang])
 
   useEffect(() => {
@@ -71,7 +82,7 @@ export default function Cars({ notice, onDismiss, search, trip, want, setWant, o
     <section className="s-cars">
       <div className="cars-head">
         <div>
-          <div className="eyebrow">{t('Step 2 of 3')}</div>
+          <div className="steprow"><BackButton onClick={onEdit} /><div className="eyebrow">{t('Step 2 of 3')}</div></div>
           <h1>{t('Choose your car')}</h1>
           <div className="trip">
             <span>{search.place}</span><span>{nice(search.from)} → {nice(search.to)}, {search.time}</span>
@@ -82,6 +93,36 @@ export default function Cars({ notice, onDismiss, search, trip, want, setWant, o
       </div>
 
       {notice && <div className="relaxed expired" role="alert"><Info /><div>{notice}</div><button type="button" className="link" onClick={onDismiss}>{t('Dismiss')}</button></div>}
+
+      <div className="cars-split" ref={splitRef}>
+        <div className="panel-box combo">
+          <div className="stage-head">
+            <div className="stage-title">{shown.roofBox ? t('{car} + roof box', { car: t(shown.car.name) }) : t(shown.car.name)}</div>
+            <div className={`fit-pill ${shown.fit.ok ? 'ok' : 'bad'}`}>{shown.fit.ok ? t('Everything fits') : shown.fit.problems[0]}</div>
+          </div>
+          <div className="combo-cols">
+            <div className="combo-left">
+              <div className="eyebrow">{t('Your trip')}</div>
+              <TripView bare onChoose={pickedOffer && !live.resolved?.noCarFits ? () => onPick(pickedOffer) : undefined} season={season} trip={trip} live={live} days={days} onEdit={onEditTrip} />
+            </div>
+            <div className="combo-right">
+              <div className="eyebrow">{t('Your car, seen from above')}</div>
+              <Scene trip={trip} resolved={shown} onAdd={onAdd} onRemove={onRemove} />
+              <p className="hint">{t('Drag items into the car or use + and −. Click anything in the car to take it out.')}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="panel-box party-panel">
+          <h3>{t('Who and what is coming')}</h3>
+          <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
+          <p className="note">{n.bags ? t('We’ll look for cars with {pax}+ seats and room for {bags}+ bags.', { pax: n.pax, bags: n.bags }) : t('We’ll look for cars with {pax}+ seats.', { pax: n.pax })}</p>
+        </div>
+      </div>
+
+      <div className="trip-actions">
+        {pickedOffer && !live.resolved?.noCarFits && <button type="button" className="btn" onClick={() => onPick(pickedOffer)}>{t('Choose this car')} <span aria-hidden="true">→</span></button>}
+      </div>
 
       <div className="chips" role="group" aria-label={t('Quick filters')}>
         {CHIPS.map(([k, label, on, flip]) => (
@@ -103,7 +144,7 @@ export default function Cars({ notice, onDismiss, search, trip, want, setWant, o
       {list.length > 0 && (
         <div className={`cards ${state.status === 'loading' ? 'stale' : ''}`}>
           {list.map((o, i) => (
-            <button key={o.offer_id} type="button" className={`card ${i === 0 ? 'top-pick' : ''}`} onClick={() => onPick(o)} aria-label={t('Choose {title}', { title: o.title })}>
+            <button key={o.offer_id} type="button" className={`card ${i === 0 ? 'top-pick' : ''} ${o.offer_id === pickedId ? 'current' : ''}`} onClick={() => { if (live.select) { live.select(o); splitRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } else onPick(o) }} aria-pressed={o.offer_id === pickedId} aria-label={t('Show {title} in your trip', { title: o.title })}>
               <div className="badges">
                 {i === 0 && <span className="badge pick">{t('Best match')}</span>}
                 {o.is_electric && <span className="badge ev">{t('Electric')}</span>}

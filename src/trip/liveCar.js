@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fitCheck } from './engine.js'
 import { findOffers } from '../search/offers.js'
 import { perDay, imageOf } from '../api/sixt.js'
@@ -55,16 +55,21 @@ export function useLiveCar(loc, search, trip, want, localResolved) {
 
   const [answer, setAnswer] = useState({ key: '', state: 'loading' })
   const [pick, setPick] = useState({ key: '', i: 0 })
+  // The last answer from Sixt. While a new one is on its way (people or bags changed) we keep
+  // working from it instead of flashing back to "loading", so the same car just stays put.
+  const lastAnswer = useRef(null)
+  const lastResolved = useRef(null)
 
   useEffect(() => {
     if (!key) return undefined
-    if (cache.has(key)) { setAnswer({ key, state: 'live', ...cache.get(key) }); return undefined }
+    if (cache.has(key)) { lastAnswer.current = cache.get(key); setAnswer({ key, state: 'live', ...cache.get(key) }); return undefined }
     const ctrl = new AbortController()
     const timer = setTimeout(() => {
       findOffers(base, trip, want, ctrl.signal)
         .then((r) => {
           const a = { offers: r.offers, seatsShort: r.dropped.some((c) => c.key === 'pax'), dropped: r.dropped.map((c) => c.key) }
           cache.set(key, a)
+          lastAnswer.current = a
           setAnswer({ key, state: 'live', ...a })
         })
         .catch(() => { if (!ctrl.signal.aborted) setAnswer({ key, state: 'offline' }) })
@@ -75,7 +80,8 @@ export function useLiveCar(loc, search, trip, want, localResolved) {
 
   return useMemo(() => {
     if (!key) return { state: 'local', resolved: localResolved, option: 0, options: 1, next: null, base }
-    const a = answer.key === key ? answer : null
+    const fresh = answer.key === key
+    const a = fresh ? answer : (lastAnswer.current ? { state: 'live', ...lastAnswer.current } : null)
     if (!a || a.state !== 'live' || !a.offers.length) {
       const state = a?.state === 'offline' ? 'offline' : a ? 'live' : 'loading'
       return { state, resolved: localResolved, option: 0, options: 1, next: null, base, seatsShort: a?.seatsShort ?? true, empty: !!a }
@@ -84,17 +90,39 @@ export function useLiveCar(loc, search, trip, want, localResolved) {
     const all = rankOffers(a.offers).map((o) => resolveFor(toCar(o), trip))
     const lostSeatsOrBags = a.dropped.includes('pax') || a.dropped.includes('bags')
     const fitting = lostSeatsOrBags ? [] : all.filter((r) => r.fit.ok)
+    const idOf = (r) => r.car.offer?.offer_id
+    const select = (offer) => setPick({ key, i: 0, offer })
+    const go = (i) => setPick({ key, i: ((i % fitting.length) + fitting.length) % fitting.length })
+
+    // A car picked from the list on the right: show that one, even if it isn't one that fits.
+    if (pick.key === key && pick.offer) {
+      const r = all.find((x) => idOf(x) === pick.offer.offer_id) || resolveFor(toCar(pick.offer), trip)
+      const idx = fitting.findIndex((x) => idOf(x) === idOf(r))
+      return {
+        state: 'live', resolved: r.fit.ok ? r : { ...r, noCarFits: true },
+        option: Math.max(0, idx), options: Math.max(1, fitting.length), base, select,
+        seatsShort: a.seatsShort || pax > r.car.seats,
+        next: fitting.length ? () => go(idx + 1) : null, prev: fitting.length ? () => go(idx < 0 ? 0 : idx - 1) : null,
+      }
+    }
+    // Still waiting for the new answer and the old cars don't fit any more: don't claim "no car fits"
+    // yet, keep the car on screen until Sixt has answered.
+    if (!fresh && !fitting.length && !(pick.key === key && pick.offer)) {
+      return { state: 'loading', resolved: lastResolved.current || localResolved, option: 0, options: 1, next: null, base, select }
+    }
     if (!fitting.length) {
       // Nothing fits: show the biggest car (the cheapest one with the most seats, or with the
       // biggest trunk when it's the luggage) with the rest waiting beside it.
       const size = (r) => (a.seatsShort ? r.car.seats : r.car.trunk) // offers are sorted by price, so ties keep the cheapest
       const biggest = all.reduce((m, r) => (size(r) > size(m) ? r : m), all[0])
-      return { state: 'live', resolved: { ...biggest, noCarFits: true }, option: 0, options: 1, next: null, base, seatsShort: a.seatsShort || pax > biggest.car.seats }
+      return { state: 'live', resolved: { ...biggest, noCarFits: true }, option: 0, options: 1, next: null, base, select, seatsShort: a.seatsShort || pax > biggest.car.seats }
     }
     const i = pick.key === key ? pick.i % fitting.length : 0
+    if (fresh) lastResolved.current = fitting[i]
     return {
-      state: 'live', resolved: fitting[i], option: i, options: fitting.length, base,
-      next: () => setPick({ key, i: (i + 1) % fitting.length }),
+      state: 'live', resolved: fitting[i], option: i, options: fitting.length, base, select,
+      next: () => go(i + 1),
+      prev: () => go(i - 1),
     }
   }, [key, answer, pick, trip, localResolved, base, pax])
 }

@@ -44,15 +44,14 @@ h3 { font-size: 18px; font-weight: 700; }
 .ex { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
 .ex:hover { border-color: var(--accent); }
 /* two groups of two, always side by side on desktop; only phones stack */
-.search-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; align-items: start; }
+.search-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; align-items: stretch; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 18px; }
-.pair.stacked { grid-template-columns: 1fr; }
 .pair > .stage, .pair > .panel-box { background: none; border: 0; border-radius: 0; padding: 0; }
 .search-grid .stage { grid-area: auto; }
 .search-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .panel-box, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; min-width: 0; }
 .panel-box { display: flex; flex-direction: column; gap: 10px; }
-.map { width: 100%; height: 170px; border: 0; border-radius: 12px; background: var(--panel-2); filter: invert(0.92) hue-rotate(180deg) saturate(0.6); }
+.map { width: 100%; height: 170px; border: 0; border-radius: 12px; background: var(--panel-2); }
 .map-empty { display: grid; place-items: center; color: var(--muted); filter: none; font-size: 13px; }
 .dates { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-variant-numeric: tabular-nums; }
 .dow { font-size: 11px; color: var(--muted); text-align: center; }
@@ -209,3 +208,72 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .overview small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .relaxed.expired { border-color: var(--warn); }
 .relaxed.expired .link { margin-left: auto; }
+.trip-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+/* Car view: a narrower column so the bird view is shorter; both big boxes stretch to the same height */
+.search-grid > .pair:first-child { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr); }
+.search-grid > .pair:first-child .scene { max-width: 300px; margin: 0 auto; }
+.steprow { display: flex; align-items: center; gap: 12px; }
+.steprow .back { padding: 5px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 999px; font-weight: 600; }
+.steprow .back:hover { border-color: var(--accent); }
+
+.toggles { display: flex; align-items: center; gap: 10px; }
+.lang.season button { display: grid; place-items: center; padding: 5px 11px; }
+
+/* Step 2: the trip drawing on the left, the list of cars on the right */
+.cars-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; margin-top: 14px; }
+.split-left { position: sticky; top: 16px; min-width: 0; }
+.split-left .trip-view .iso { max-width: none; }
+.split-right { min-width: 0; }
+.split-right .cards { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.card.current { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
+@media (max-width: 900px) { .cars-split { grid-template-columns: 1fr; } .split-left { position: static; } }
+
+.car-info { display: flex; flex-direction: column; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+.car-info h3 { font-size: 24px; }
+.car-info .btn { align-self: flex-start; margin-top: 4px; }
+.split-left { position: static; }
+
+.split-right { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.split-right .stage { padding: 16px; }
+.search-grid > .pair:only-child { grid-column: 1 / -1; }
+.split-right .scene { max-width: 240px; margin: 0 auto; }
+@media (max-width: 560px) { .split-right { grid-template-columns: 1fr; } }
+.split-right .stage { grid-area: auto; }
+
+/* Step 2: the three boxes (trip drawing, car from above, who is coming) are the same height */
+.split-left { display: flex; }
+.split-left .trip-view { flex: 1; }
+.split-right .stage, .split-right .party-panel { height: 100%; }
+.split-left .trip-view { margin-top: 0; }
+
+/* Step 2: trip drawing and car from above share one box, headed by the car model; the packing tray sits beside it */
+.cars-split { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); }
+.combo .stage-head { align-items: center; margin-bottom: 4px; }
+.combo-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+.combo-cols .eyebrow { margin-bottom: 8px; }
+.combo-right .scene { max-width: 230px; margin: 0 auto; }
+.trip-view.bare { margin-top: 0; }
+.trip-view.bare .iso { max-width: none; }
+@media (max-width: 900px) { .cars-split { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .combo-cols { grid-template-columns: 1fr; } }
+.cars-split .party-panel { justify-content: flex-start; }
+/* title stays at the top; the tray and its note are centred in the space below it */
+.cars-split .party-panel .tray { margin-top: auto; }
+.cars-split .party-panel .note { margin-bottom: auto; }
+
+/* Pickup box: the map grows to fill whatever height the box has (it matches the price calendar beside it) */
+.pair { align-items: stretch; }
+.panel-box .map { flex: 1 1 auto; height: auto; min-height: 170px; }
+
+.cal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cal-nav { display: inline-flex; gap: 6px; flex: none; align-self: center; }
+.cal-nav button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); font-size: 18px; line-height: 1; padding: 0 0 2px; }
+.cal-nav button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.cal-nav button:disabled { opacity: 0.35; }
+
+/* Header: logo with a subtitle under it */
+.brand .logo { line-height: 1; display: flex; align-items: center; }
+.brand .logo img { display: block; height: 42px; width: auto; }
+.brand .wordmark { font-family: var(--display); font-weight: 800; font-size: 38px; letter-spacing: 0.06em; color: var(--accent); line-height: 1; }
+.brand .tagline { margin-top: 6px; color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: 0.04em; }
