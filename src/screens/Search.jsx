@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import Scene from '../components/Scene.jsx'
 import { PackingTray } from '../components/Controls.jsx'
 import { Spark, Info } from '../components/Icons.jsx'
@@ -77,14 +77,22 @@ function Calendar({ search, setSearch, loc, pax }) {
   return (
     <div className="dates">
       {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="dow">{d}</div>)}
-      {Array.from({ length: first }, (_, i) => <span key={`b${i}`} />)}
-      {days.map((k) => {
+      {days.map((k, idx) => {
+        const dt = parseIso(k)
+        const newMonth = idx === 0 || dt.getMonth() !== parseIso(days[idx - 1]).getMonth()
+        const offset = idx === 0 ? first : (dt.getDay() + 6) % 7
         const price = prices[k]
         const cls = ['day', k === search.from || k === search.to ? 'sel' : (k > search.from && k < search.to ? 'in' : ''), price && price === low ? 'low' : ''].join(' ')
         return (
-          <button key={k} type="button" className={cls} data-d={k} onClick={() => click(k)} aria-label={`${fmtDay(k)}${price ? `, from €${price} a day` : ''}`}>
+          <Fragment key={k}>
+          {newMonth && <>
+            <div className="month" style={{ gridColumn: '1 / -1' }}>{dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</div>
+            {Array.from({ length: offset }, (_, i) => <span key={`b${i}`} />)}
+          </>}
+          <button type="button" className={cls} data-d={k} onClick={() => click(k)} aria-label={`${fmtDay(k)}${price ? `, from €${price} a day` : ''}`}>
             {parseIso(k).getDate()}<small>{price ? `€${Math.round(price)}` : '·'}</small>
           </button>
+          </Fragment>
         )
       })}
     </div>
@@ -159,6 +167,7 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
       </div>
 
       <div className="search-grid">
+        <div className="pair">
         <div className="stage">
           <div className="stage-head">
             <div>
@@ -171,28 +180,30 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
           <p className="hint">Drag items into the car or use + and −. Click anything in the car to take it out.</p>
         </div>
 
-        <div className="search-side">
-          <div className="panel-box">
-            <h3>Who and what is coming</h3>
-            <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
-            <p className="note">We’ll look for cars with {n.pax}+ seats{n.bags ? ` and room for ${n.bags}+ bags` : ''}.</p>
-          </div>
-          <div className="panel-box">
-            <h3>Pickup &amp; return</h3>
-            {loc?.lat != null ? (
-              <iframe
-                className="map" title={`Map of ${loc.title}`} loading="lazy"
-                src={`https://www.openstreetmap.org/export/embed.html?bbox=${loc.lng - 0.03}%2C${loc.lat - 0.017}%2C${loc.lng + 0.03}%2C${loc.lat + 0.017}&layer=mapnik&marker=${loc.lat}%2C${loc.lng}`}
-              />
-            ) : <div className="map map-empty">{locError ? '' : 'Finding the branch…'}</div>}
-            <p className="note">
-              {locError ? <span className="bad-text">{locError}</span> : loc ? <><b>{loc.title}</b>{loc.address ? ` · ${loc.address}` : ''}<br />{hoursNote(loc)}{hoursNote(loc) ? ' · ' : ''}Same branch for return</> : 'Looking up the nearest Sixt branch…'}
-            </p>
-          </div>
-          <div className="panel-box">
-            <h3>Prices by pickup day <span className="note">· cheapest car, per day</span></h3>
-            <Calendar search={search} setSearch={setSearch} loc={loc} pax={n.pax} />
-          </div>
+        <div className="panel-box party-panel">
+          <h3>Who and what is coming</h3>
+          <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
+          <p className="note">We’ll look for cars with {n.pax}+ seats{n.bags ? ` and room for ${n.bags}+ bags` : ''}.</p>
+        </div>
+        </div>
+
+        <div className="pair stacked">
+        <div className="panel-box">
+          <h3>Prices by pickup day <span className="note">· cheapest car, per day</span></h3>
+          <Calendar search={search} setSearch={setSearch} loc={loc} pax={n.pax} />
+        </div>
+        <div className="panel-box">
+          <h3>Pickup &amp; return</h3>
+          {loc?.lat != null ? (
+            <iframe
+              className="map" title={`Map of ${loc.title}`} loading="lazy"
+              src={`https://www.openstreetmap.org/export/embed.html?bbox=${loc.lng - 0.03}%2C${loc.lat - 0.017}%2C${loc.lng + 0.03}%2C${loc.lat + 0.017}&layer=mapnik&marker=${loc.lat}%2C${loc.lng}`}
+            />
+          ) : <div className="map map-empty">{locError ? '' : 'Finding the branch…'}</div>}
+          <p className="note">
+            {locError ? <span className="bad-text">{locError}</span> : loc ? <><b>{loc.title}</b>{loc.address ? ` · ${loc.address}` : ''}<br />{hoursNote(loc)}{hoursNote(loc) ? ' · ' : ''}Same branch for return</> : 'Looking up the nearest Sixt branch…'}
+          </p>
+        </div>
         </div>
       </div>
 

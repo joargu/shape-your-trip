@@ -43,7 +43,11 @@ h3 { font-size: 18px; font-weight: 700; }
 .examples span { font-size: 13px; color: var(--muted); }
 .ex { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
 .ex:hover { border-color: var(--accent); }
-.search-grid { display: grid; grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.3fr); gap: 16px; margin-top: 20px; align-items: start; }
+/* two groups of two, always side by side on desktop; only phones stack */
+.search-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; align-items: start; }
+.pair { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 18px; }
+.pair.stacked { grid-template-columns: 1fr; }
+.pair > .stage, .pair > .panel-box { background: none; border: 0; border-radius: 0; padding: 0; }
 .search-grid .stage { grid-area: auto; }
 .search-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .panel-box, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; min-width: 0; }
@@ -62,7 +66,9 @@ details.api { margin-top: 16px; }
 details.api summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 12.5px; margin: 8px 0 0; }
 .foot { margin-top: 28px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; display: flex; gap: 8px; align-items: center; }
-@media (max-width: 900px) { .search-grid { grid-template-columns: 1fr; } .ask-row { flex-wrap: wrap; } .ask-row .btn { width: 100%; justify-content: center; } }
+@media (max-width: 900px) { .search-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .pair { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .ask-row { flex-wrap: wrap; } .ask-row .btn { width: 100%; justify-content: center; } }
 
 /* Cars */
 .cars-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
@@ -157,3 +163,11 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .car-glass { fill: #3a4d6e; }
 .car-tyre { fill: #05080e; }
 .car-rim { fill: #5e6b82; }
+
+/* The tray sits right next to the car; map and calendar go below */
+.party-panel { position: static; }
+.where-when { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; margin-top: 16px; align-items: start; }
+@media (max-width: 900px) { .where-when { grid-template-columns: 1fr; } .party-panel { position: static; } }
+
+.col-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dates .month { font-weight: 700; font-size: 13px; margin: 6px 0 2px; }
