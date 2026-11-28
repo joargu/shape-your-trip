@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react'
 import { StickFigure } from './StickFigure.jsx'
 import { packCar } from './Scene.jsx'
 import { CITIES } from '../trip/catalog.js'
+import { wobble, wobbleCircle } from './pencil.js'
 import './IsoScene.css'
 import { t, plural } from '../i18n.js'
 
@@ -75,7 +76,7 @@ function Cloud({ x, y, s = 1, color = INK }) {
   return (
     <path
       transform={`translate(${x} ${y}) scale(${s})`}
-      d="M0 0 c-15 0 -15 -10 0 -10 c3 -11 20 -13 26 -4 c7 -9 22 -6 24 3 c13 0 13 11 0 11 z"
+      d={wobble('M0 0 c-15 0 -15 -10 0 -10 c3 -11 20 -13 26 -4 c7 -9 22 -6 24 3 c13 0 13 11 0 11 z', s)}
       fill="none" stroke={color} strokeWidth={2 / s}
     />
   )
@@ -100,13 +101,13 @@ function Sun({ x, y, color = SUN }) {
         key={i}
         className={color === SUN ? 'sun-ray' : undefined} // only the yellow sun moves; white line drawings stay still
         style={{ '--dx': `${(Math.cos(a) * drift).toFixed(2)}px`, '--dy': `${(Math.sin(a) * drift).toFixed(2)}px`, animationDuration: `${RAY_SECONDS}s`, animationDelay: `${-delay}s` }}
-        d={`M${x + Math.cos(a) * 20} ${y + Math.sin(a) * 20} L${x + Math.cos(a) * (i % 2 ? 27 : 31)} ${y + Math.sin(a) * (i % 2 ? 27 : 31)}`}
+        d={wobble(`M${x + Math.cos(a) * 20} ${y + Math.sin(a) * 20} L${x + Math.cos(a) * (i % 2 ? 27 : 31)} ${y + Math.sin(a) * (i % 2 ? 27 : 31)}`)}
       />
     )
   })
   return (
     <g stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="round">
-      <circle cx={x} cy={y} r={14} />
+      <path d={wobbleCircle(x, y, 14)} />
       {rays}
     </g>
   )
@@ -117,9 +118,9 @@ function Pine({ at, snow, scale = 1 }) {
   const [x, y] = at
   return (
     <g transform={grow(x, y, scale)}>
-      <path d={`M${x} ${y - 34} L${x - 11} ${y - 8} L${x + 11} ${y - 8} Z`} fill={BG} />
-      <path d={`M${x} ${y - 8} L${x} ${y}`} />
-      {snow && <path d={`M${x - 5} ${y - 22} l3 3 l2 -3 l3 3 l2 -3`} />}
+      <path d={wobble(`M${x} ${y - 34} L${x - 11} ${y - 8} L${x + 11} ${y - 8} Z`, scale)} fill={BG} />
+      <path d={wobble(`M${x} ${y - 8} L${x} ${y}`, scale)} />
+      {snow && <path d={wobble(`M${x - 5} ${y - 22} l3 3 l2 -3 l3 3 l2 -3`, scale)} />}
     </g>
   )
 }
@@ -129,8 +130,8 @@ function RoundTree({ at, scale = 1 }) {
   const [x, y] = at
   return (
     <g transform={grow(x, y, scale)}>
-      <path d={`M${x} ${y} L${x} ${y - 12}`} />
-      <circle cx={x} cy={y - 22} r={11} fill={BG} />
+      <path d={wobble(`M${x} ${y} L${x} ${y - 12}`, scale)} />
+      <path d={wobbleCircle(x, y - 22, 11, scale)} fill={BG} />
     </g>
   )
 }
@@ -140,8 +141,8 @@ function Palm({ at, scale = 1 }) {
   const t = [x - 2, y - 36]
   return (
     <g transform={grow(x, y, scale)}>
-      <path d={`M${x} ${y} Q${x + 4} ${y - 18} ${t[0]} ${t[1]}`} />
-      <path d={`M${t[0]} ${t[1]} q-12 -2 -17 7 M${t[0]} ${t[1]} q13 -3 17 6 M${t[0]} ${t[1]} q-5 -10 -13 -10 M${t[0]} ${t[1]} q7 -10 15 -8`} />
+      <path d={wobble(`M${x} ${y} Q${x + 4} ${y - 18} ${t[0]} ${t[1]}`, scale)} />
+      <path d={wobble(`M${t[0]} ${t[1]} q-12 -2 -17 7 M${t[0]} ${t[1]} q13 -3 17 6 M${t[0]} ${t[1]} q-5 -10 -13 -10 M${t[0]} ${t[1]} q7 -10 15 -8`, scale)} />
     </g>
   )
 }
@@ -152,18 +153,18 @@ function Umbrella({ at, scale = 1, cover }) {
   const [x, y] = at
   return (
     <g transform={grow(x, y, scale)}>
-      {cover && <path d={`M${x - 20} ${y - 34} Q${x - 4} ${y - 62} ${x + 26} ${y - 46} L${x + 26} ${y - 43} Q${x + 3} ${y - 36} ${x - 20} ${y - 33} Z`} fill={cover} stroke="none" />}
-      <path d={`M${x} ${y} L${x + 4} ${y - 42}`} />
-      <path d={`M${x - 20} ${y - 34} Q${x - 4} ${y - 62} ${x + 26} ${y - 46}`} />
-      <path d={`M${x - 20} ${y - 34} q7 3 12 -2 q7 2 11 -4 q8 2 12 -2 q6 1 11 -2`} />
-      <path d={`M${x + 4} ${y - 55} L${x - 8} ${y - 36} M${x + 4} ${y - 55} L${x + 14} ${y - 40}`} />
+      {cover && <path d={wobble(`M${x - 20} ${y - 34} Q${x - 4} ${y - 62} ${x + 26} ${y - 46} L${x + 26} ${y - 43} Q${x + 3} ${y - 36} ${x - 20} ${y - 33} Z`, scale)} fill={cover} stroke="none" />}
+      <path d={wobble(`M${x} ${y} L${x + 4} ${y - 42}`, scale)} />
+      <path d={wobble(`M${x - 20} ${y - 34} Q${x - 4} ${y - 62} ${x + 26} ${y - 46}`, scale)} />
+      <path d={wobble(`M${x - 20} ${y - 34} q7 3 12 -2 q7 2 11 -4 q8 2 12 -2 q6 1 11 -2`, scale)} />
+      <path d={wobble(`M${x + 4} ${y - 55} L${x - 8} ${y - 36} M${x + 4} ${y - 55} L${x + 14} ${y - 40}`, scale)} />
     </g>
   )
 }
 
 function Shell({ at }) {
   const [x, y] = at
-  return <path d={`M${x - 5} ${y} q5 -8 10 0 z M${x - 2} ${y} l1 -4 M${x + 2} ${y} l-1 -4`} />
+  return <path d={wobble(`M${x - 5} ${y} q5 -8 10 0 z M${x - 2} ${y} l1 -4 M${x + 2} ${y} l-1 -4`)} />
 }
 
 // A six-armed snowflake with a small V near the tip of each arm.
@@ -223,19 +224,19 @@ function Backdrop({ mode }) {
     return (
       <g transform={`translate(${WINTER.mountains[0]} ${WINTER.mountains[1]}) ${grow(166, 112, WINTER.mountains[2])}`}>
         {/* Smaller mountain on the left, partly behind the bigger one */}
-        <path d="M20 112 L78 62 L125 100" />
-        <path d="M64 74 l7 5 l7 -5 l7 6 l8 -6" />
-        <path d="M110 112 L196 44 L290 112" />
-        <path d="M176 60 l9 6 l8 -5 l8 6 l8 -5 l7 -2" />
+        <path d={wobble('M20 112 L78 62 L125 100')} />
+        <path d={wobble('M64 74 l7 5 l7 -5 l7 6 l8 -6')} />
+        <path d={wobble('M110 112 L196 44 L290 112')} />
+        <path d={wobble('M176 60 l9 6 l8 -5 l8 6 l8 -5 l7 -2')} />
       </g>
     )
   }
   if (mode === 'beach') {
     return (
       <g>
-        <path d="M36 72 H324" />
-        <path d="M52 81 h40 M130 79 h34 M190 82 h22 M300 80 h24" />
-        <path d="M30 94 q30 -6 60 0 t60 0 t60 0 t60 0 t60 0" />
+        <path d={wobble('M36 72 H324')} />
+        <path d={wobble('M52 81 h40 M130 79 h34 M190 82 h22 M300 80 h24')} />
+        <path d={wobble('M30 94 q30 -6 60 0 t60 0 t60 0 t60 0 t60 0')} />
       </g>
     )
   }
@@ -243,12 +244,12 @@ function Backdrop({ mode }) {
     const windows = (x, y, cols, rows) => Array.from({ length: cols * rows }, (_, i) => `M${x + (i % cols) * 9} ${y + Math.floor(i / cols) * 11} h4`).join(' ')
     return (
       <g>
-        <path d="M30 112 V48 H66 V112 M74 112 V66 H100 V112 M206 112 V44 H238 V112 M246 112 V80 H286 V112 M294 112 V86 H318 V112" />
-        <path d={windows(38, 56, 3, 5) + windows(80, 74, 2, 3) + windows(214, 52, 3, 5) + windows(254, 88, 4, 2)} strokeWidth={1.6} />
+        <path d={wobble('M30 112 V48 H66 V112 M74 112 V66 H100 V112 M206 112 V44 H238 V112 M246 112 V80 H286 V112 M294 112 V86 H318 V112')} />
+        <path d={wobble(windows(38, 56, 3, 5) + windows(80, 74, 2, 3) + windows(214, 52, 3, 5) + windows(254, 88, 4, 2))} strokeWidth={1.6} />
       </g>
     )
   }
-  return <path d="M30 104 Q80 86 140 102 T250 98 T330 102" />
+  return <path d={wobble('M30 104 Q80 86 140 102 T250 98 T330 102')} />
 }
 
 // allAboard: a bigger car exists (e.g. a live Sixt offer), so nobody waits beside the car.
@@ -354,22 +355,13 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
   return (
     <div className="iso" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { startX.current = null }}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${place ? t('Your trip to {place}', { place }) : t('Your trip')}: ${plural(people, 'the car with 1 traveller', 'the car with {n} travellers')}${left ? t(', {n} without a seat', { n: left }) : ''}`}>
-        <defs>
-          {/* sRGB: in the default linearRGB the noise is gamma-converted before it moves the
-              lines, which turns the smooth wobble into visible steps along every line. */}
-          <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" />
-            <feDisplacementMap in="SourceGraphic" scale="2" />
-          </filter>
-        </defs>
-
-        <g filter="url(#pencil)" fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <g fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <Sky mode={mode} />
           <Backdrop mode={mode} />
 
           {/* Road */}
-          <path d={line([ROAD.x0 + 10, roadY(ROAD.x0 + 10, -ROAD.half)], [ROAD.x1 + 18, roadY(ROAD.x1 + 18, -ROAD.half)])} />
-          <path d={line([ROAD.x0 - 26, roadY(ROAD.x0 - 26, ROAD.bottom)], [ROAD.x1 - 24, roadY(ROAD.x1 - 24, ROAD.bottom)])} />
+          <path d={wobble(line([ROAD.x0 + 10, roadY(ROAD.x0 + 10, -ROAD.half)], [ROAD.x1 + 18, roadY(ROAD.x1 + 18, -ROAD.half)]))} />
+          <path d={wobble(line([ROAD.x0 - 26, roadY(ROAD.x0 - 26, ROAD.bottom)], [ROAD.x1 - 24, roadY(ROAD.x1 - 24, ROAD.bottom)]))} />
 
           {/* Scenery behind the road (the car drives in front of it) */}
           {mode === 'winter' && (() => {
@@ -400,7 +392,7 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
           .map((f, i) => <Flake key={`front${i}`} {...f} delay={(f.x * 0.037 + f.y * 0.021) % FLAKE_SECONDS} />)}
 
         {/* Scenery in front of the road: always drawn over the car, also while it drives in and out */}
-        <g filter="url(#pencil)" fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <g fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           {mode === 'winter' && (() => {
             const [fx, fy, fs] = WINTER.frontPines
             return <g><Pine at={[fx, fy]} scale={fs} snow /><Pine at={[fx + 22 * fs, fy + 6]} scale={fs} snow /></g>
@@ -412,7 +404,7 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
           {bagSpots.map((b, i) => {
             const [x, y] = b.at
             const h = b.kind === 'large' ? 12 : 8
-            return <path key={i} stroke={RED} d={`M${x - 6} ${y} h12 v-${h} h-12 z M${x - 2} ${y - h} v-3 h4 v3`} />
+            return <path key={i} stroke={RED} d={wobble(`M${x - 6} ${y} h12 v-${h} h-12 z M${x - 2} ${y - h} v-3 h4 v3`)} />
           })}
         </g>
 
