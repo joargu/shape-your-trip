@@ -1,5 +1,6 @@
 import { euro } from '../trip/engine.js'
 import { MODES } from '../trip/catalog.js'
+import { t } from '../i18n.js'
 
 const TRAY = [
   { kind: 'adult', label: 'Adult', count: (t) => t.adults, min: 1 },
@@ -12,7 +13,7 @@ const TRAY = [
 
 export function PackingTray({ trip, onAdd, onRemove }) {
   return (
-    <div className="tray" aria-label="Add people and luggage">
+    <div className="tray" aria-label={t('Add people and luggage')}>
       {TRAY.map((it) => {
         const n = it.count(trip)
         return (
@@ -21,13 +22,13 @@ export function PackingTray({ trip, onAdd, onRemove }) {
             className="tray-item"
             draggable
             onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.kind); e.dataTransfer.effectAllowed = 'copy' }}
-            title={`Drag into the car or use + and −`}
+            title={t('Drag into the car or use + and −')}
           >
             <span className="grip" aria-hidden="true">⋮⋮</span>
-            <span className="tray-label">{it.label}</span>
-            <button type="button" className="step" aria-label={`Remove ${it.label}`} disabled={n <= it.min} onClick={() => onRemove(it.kind)}>−</button>
+            <span className="tray-label">{t(it.label)}</span>
+            <button type="button" className="step" aria-label={t('Remove {item}', { item: t(it.label) })} disabled={n <= it.min} onClick={() => onRemove(it.kind)}>−</button>
             <span className="tray-count">{n}</span>
-            <button type="button" className="step" aria-label={`Add ${it.label}`} disabled={it.max != null && n >= it.max} onClick={() => onAdd(it.kind)}>+</button>
+            <button type="button" className="step" aria-label={t('Add {item}', { item: t(it.label) })} disabled={it.max != null && n >= it.max} onClick={() => onAdd(it.kind)}>+</button>
           </div>
         )
       })}

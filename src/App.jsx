@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { initialTrip, applyPatch, withChildren } from './trip/tripModel.js'
 import { resolveTrip } from './trip/engine.js'
 import { resolveLocation } from './api/sixt.js'
-import { parse } from './search/parse.js'
+import { parse, defaultPlace } from './search/parse.js'
+import { t, useLang, setLang, getLang } from './i18n.js'
 import Search from './screens/Search.jsx'
 import Cars from './screens/Cars.jsx'
 import Review from './screens/Review.jsx'
@@ -10,8 +11,18 @@ import './flow.css'
 
 export const PROJECT_NAME = 'Tailor Your Trip'
 
-const initial = parse('')
+const initial = parse('', new Date(), getLang())
 const STEPS = [['search', 'Search'], ['cars', 'Choose car'], ['review', 'Review & book']]
+
+function LangToggle({ lang }) {
+  return (
+    <div className="lang" data-lang={lang} role="group" aria-label={t('Language')}>
+      {[['en', 'EN'], ['de', 'DE']].map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={lang === id} onClick={() => setLang(id)}>{label}</button>
+      ))}
+    </div>
+  )
+}
 
 function Done({ data, onRestart }) {
   const { result, sum, offer } = data
@@ -19,18 +30,19 @@ function Done({ data, onRestart }) {
   return (
     <section className="done-card">
       <div className="tick" aria-hidden="true">✓</div>
-      <h2>You’re booked</h2>
+      <h2>{t('You’re booked')}</h2>
       {ref && <div className="resno">{ref}</div>}
       <p className="note">
-        {offer.title} at {sum.pickup_location}, {sum.pickup_at?.slice(0, 16)}.<br />
-        Total {sum.total_price}, paid at pickup.
+        {t('{title} at {place}, {when}.', { title: offer.title, place: sum.pickup_location, when: sum.pickup_at?.slice(0, 16) })}<br />
+        {t('Total {total}, paid at pickup.', { total: sum.total_price })}
       </p>
-      <button type="button" className="btn ghost" onClick={onRestart}>Start a new search</button>
+      <button type="button" className="btn ghost" onClick={onRestart}>{t('Start a new search')}</button>
     </section>
   )
 }
 
 export default function App() {
+  const lang = useLang()
   const [screen, setScreen] = useState('search')
   const [trip, setTrip] = useState(initialTrip)
   const [text, setText] = useState('')
@@ -41,7 +53,7 @@ export default function App() {
   const [loc, setLoc] = useState(null)
   const [locError, setLocError] = useState('')
 
-  const resolved = useMemo(() => resolveTrip(trip), [trip])
+  const resolved = useMemo(() => resolveTrip(trip), [trip, lang]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Typing in the box fills in the search, the filters and the party. Only what was said is changed.
   useEffect(() => {
@@ -62,6 +74,11 @@ export default function App() {
     }, 350)
     return () => clearTimeout(t)
   }, [text])
+
+  // Switching language: the default place follows (only if the person didn't name one) and the typed text is re-read.
+  useEffect(() => {
+    setSearch((s) => (s.assumed.has('place') ? { ...s, place: defaultPlace(lang) } : s))
+  }, [lang])
 
   // Find the Sixt branch for the place in the chips (drives the map, the calendar and the search).
   useEffect(() => {
@@ -102,15 +119,16 @@ export default function App() {
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="eyebrow">Concept prototype</span>
+          <span className="eyebrow">{t('Concept prototype')}</span>
           <h1>{PROJECT_NAME}</h1>
         </div>
+        <LangToggle lang={lang} />
         {screen !== 'done' && (
           <ol className="steps">
             {STEPS.map(([id, label], i) => (
               <li key={id}>
                 <button type="button" aria-current={screen === id ? 'step' : undefined} disabled={id === 'review' && !offer} onClick={() => go(id)}>
-                  <span className="n">{i + 1}</span><span className="lbl">{label}</span>
+                  <span className="n">{i + 1}</span><span className="lbl">{t(label)}</span>
                 </button>
               </li>
             ))}

@@ -5,6 +5,7 @@ import { Spark, Info } from '../components/Icons.jsx'
 import { getOffers, offerArgs, perDay } from '../api/sixt.js'
 import { constraints, toFilters, needs, GROUP_LABEL } from '../search/offers.js'
 import { iso, addDays, parseIso, dayCount } from '../search/parse.js'
+import { t, plural, useLang, niceDate, locale } from '../i18n.js'
 
 const EXAMPLES = [
   ['Cheapest electric, next weekend', 'Cheapest electric car at Munich Airport next weekend'],
@@ -16,16 +17,16 @@ const EXAMPLES = [
 ]
 const PLACES = ['Munich Airport', 'Munich Central Station', 'Berlin Airport', 'Frankfurt Airport', 'Hamburg Airport', 'Stuttgart Airport', 'Cologne Airport', 'Vienna Airport', 'Zurich Airport']
 
-const fmtDay = (s) => parseIso(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const fmtDay = (s) => niceDate(parseIso(s))
 
 function hoursNote(loc) {
   const h = loc?.hours
   if (!h) return ''
-  if (h.is_24_h_branch) return 'Open 24 hours'
+  if (h.is_24_h_branch) return t('Open 24 hours')
   const seg = h.summaries?.[0]?.opening_hours_segments?.[0]
   if (!seg) return ''
   const end = seg.end.startsWith('00:00') ? '24:00' : seg.end.slice(0, 5)
-  return `Open daily ${seg.start.slice(0, 5)}–${end}`
+  return t('Open daily {from}–{to}', { from: seg.start.slice(0, 5), to: end })
 }
 
 /* Cheapest price per pickup day, fetched live and cached. */
@@ -76,7 +77,7 @@ function Calendar({ search, setSearch, loc, pax }) {
   const first = (parseIso(days[0]).getDay() + 6) % 7
   return (
     <div className="dates">
-      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="dow">{d}</div>)}
+      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="dow">{t(d)}</div>)}
       {days.map((k, idx) => {
         const dt = parseIso(k)
         const newMonth = idx === 0 || dt.getMonth() !== parseIso(days[idx - 1]).getMonth()
@@ -86,10 +87,10 @@ function Calendar({ search, setSearch, loc, pax }) {
         return (
           <Fragment key={k}>
           {newMonth && <>
-            <div className="month" style={{ gridColumn: '1 / -1' }}>{dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</div>
+            <div className="month" style={{ gridColumn: '1 / -1' }}>{dt.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</div>
             {Array.from({ length: offset }, (_, i) => <span key={`b${i}`} />)}
           </>}
-          <button type="button" className={cls} data-d={k} onClick={() => click(k)} aria-label={`${fmtDay(k)}${price ? `, from €${price} a day` : ''}`}>
+          <button type="button" className={cls} data-d={k} onClick={() => click(k)} aria-label={`${fmtDay(k)}${price ? t(', from €{price} a day', { price }) : ''}`}>
             {parseIso(k).getDate()}<small>{price ? `€${Math.round(price)}` : '·'}</small>
           </button>
           </Fragment>
@@ -104,15 +105,16 @@ const without = (set, k) => { const n = new Set(set); n.delete(k); return n }
 function Chip({ cls = '', k, children, onRemove, assumed }) {
   return (
     <span className={`pchip ${assumed ? 'assumed' : ''} ${cls}`}>
-      {assumed && <span className="as">assumed</span>}
-      {k && <span className="k">{k}</span>}
+      {assumed && <span className="as">{t('assumed')}</span>}
+      {k && <span className="k">{t(k)}</span>}
       {children}
-      {onRemove && <button type="button" onClick={onRemove} aria-label="Remove">×</button>}
+      {onRemove && <button type="button" onClick={onRemove} aria-label={t('Remove')}>×</button>}
     </span>
   )
 }
 
 export default function Search({ text, onText, search, setSearch, want, setWant, trip, resolved, onAdd, onRemove, onFind, loc, locError }) {
+  useLang()
   const n = needs(trip)
   const A = (k) => search.assumed.has(k)
   const setField = (field, assumedKey) => (e) => {
@@ -133,37 +135,37 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
   return (
     <section className="s-search">
       <div className="hero">
-        <div className="eyebrow">Car rental</div>
-        <h1>Say where and when. Show us who’s coming.</h1>
-        <p className="lede">Type it the way you’d text a friend, then pack the car below. We turn both into a live search you can tweak.</p>
+        <div className="eyebrow">{t('Car rental')}</div>
+        <h1>{t('Say where and when. Show us who’s coming.')}</h1>
+        <p className="lede">{t('Type it the way you’d text a friend, then pack the car below. We turn both into a live search you can tweak.')}</p>
       </div>
 
       <form className="ask" onSubmit={(e) => { e.preventDefault(); onFind() }} autoComplete="off">
         <div className="ask-row">
           <span className="ask-icon"><Spark /></span>
-          <input value={text} onChange={(e) => onText(e.target.value)} aria-label="Describe your trip" placeholder="SUV at Munich Airport next weekend for 4 people" />
-          <button className="btn" type="submit">Find cars <span aria-hidden="true">→</span></button>
+          <input value={text} onChange={(e) => onText(e.target.value)} aria-label={t('Describe your trip')} placeholder={t('SUV at Munich Airport next weekend for 4 people')} />
+          <button className="btn" type="submit">{t('Find cars')} <span aria-hidden="true">→</span></button>
         </div>
         <div className="parsed" aria-live="polite">
           <Chip k="Where" assumed={A('place')}>
-            <input list="places" value={search.place} onChange={setField('place', 'place')} aria-label="Pickup and return place" />
-            <datalist id="places">{PLACES.map((p) => <option key={p} value={p} />)}</datalist>
+            <input list="places" value={search.place} onChange={setField('place', 'place')} aria-label={t('Pickup and return place')} />
+            <datalist id="places">{PLACES.map((p) => <option key={p} value={t(p)} />)}</datalist>
           </Chip>
-          <Chip k="From" assumed={A('dates')}><input type="date" value={search.from} onChange={setField('from', 'dates')} aria-label="Pickup date" /></Chip>
-          <Chip k="To" assumed={A('dates')}><input type="date" value={search.to} onChange={setField('to', 'dates')} aria-label="Return date" /></Chip>
-          <Chip k="At" assumed={A('time')}><input type="time" step="1800" value={search.time} onChange={setField('time', 'time')} aria-label="Time" /></Chip>
-          <Chip cls="fixed"><b>{n.pax} {n.pax === 1 ? 'person' : 'people'}</b><span className="k">· {n.bags}+ bags</span></Chip>
-          {want.group && <Chip onRemove={off('group', '')}><b>{GROUP_LABEL[want.group]}</b></Chip>}
-          {want.electric && <Chip onRemove={off('electric')}><b>Electric</b></Chip>}
-          {want.noEv && <Chip onRemove={off('noEv')}><b>Not electric</b></Chip>}
-          {want.hybrid && <Chip onRemove={off('hybrid')}><b>Hybrid</b></Chip>}
-          {want.trans && <Chip onRemove={off('trans', '')}><b>{want.trans === 'manual' ? 'Manual' : 'Automatic'}</b></Chip>}
-          {want.cheapest && <Chip onRemove={off('cheapest')}><b>Cheapest first</b></Chip>}
-          {search.assumed.size > 0 && <span className="legend">Dashed chips weren’t in your message, so we filled in a default. Tap to change.</span>}
+          <Chip k="From" assumed={A('dates')}><input type="date" value={search.from} onChange={setField('from', 'dates')} aria-label={t('Pickup date')} /></Chip>
+          <Chip k="To" assumed={A('dates')}><input type="date" value={search.to} onChange={setField('to', 'dates')} aria-label={t('Return date')} /></Chip>
+          <Chip k="At" assumed={A('time')}><input type="time" step="1800" value={search.time} onChange={setField('time', 'time')} aria-label={t('Time')} /></Chip>
+          <Chip cls="fixed"><b>{plural(n.pax, '1 person', '{n} people')}</b><span className="k">· {t('{n}+ bags', { n: n.bags })}</span></Chip>
+          {want.group && <Chip onRemove={off('group', '')}><b>{t(GROUP_LABEL[want.group])}</b></Chip>}
+          {want.electric && <Chip onRemove={off('electric')}><b>{t('Electric')}</b></Chip>}
+          {want.noEv && <Chip onRemove={off('noEv')}><b>{t('Not electric')}</b></Chip>}
+          {want.hybrid && <Chip onRemove={off('hybrid')}><b>{t('Hybrid')}</b></Chip>}
+          {want.trans && <Chip onRemove={off('trans', '')}><b>{want.trans === 'manual' ? t('Manual') : t('Automatic')}</b></Chip>}
+          {want.cheapest && <Chip onRemove={off('cheapest')}><b>{t('Cheapest first')}</b></Chip>}
+          {search.assumed.size > 0 && <span className="legend">{t('Dashed chips weren’t in your message, so we filled in a default. Tap to change.')}</span>}
         </div>
       </form>
-      <div className="examples"><span>Try:</span>
-        {EXAMPLES.map(([label, q]) => <button key={label} type="button" className="ex" onClick={() => onText(q)}>{label}</button>)}
+      <div className="examples"><span>{t('Try:')}</span>
+        {EXAMPLES.map(([label, q]) => <button key={label} type="button" className="ex" onClick={() => onText(t(q))}>{t(label)}</button>)}
       </div>
 
       <div className="search-grid">
@@ -171,46 +173,46 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
         <div className="stage">
           <div className="stage-head">
             <div>
-              <div className="eyebrow">Your car, seen from above</div>
-              <div className="stage-title">{resolved.car.name}{resolved.roofBox ? ' + roof box' : ''}</div>
+              <div className="eyebrow">{t('Your car, seen from above')}</div>
+              <div className="stage-title">{resolved.roofBox ? t('{car} + roof box', { car: t(resolved.car.name) }) : t(resolved.car.name)}</div>
             </div>
-            <div className={`fit-pill ${resolved.fit.ok ? 'ok' : 'bad'}`}>{resolved.fit.ok ? 'Everything fits' : resolved.fit.problems[0]}</div>
+            <div className={`fit-pill ${resolved.fit.ok ? 'ok' : 'bad'}`}>{resolved.fit.ok ? t('Everything fits') : resolved.fit.problems[0]}</div>
           </div>
           <Scene trip={trip} resolved={resolved} onAdd={onAdd} onRemove={onRemove} />
-          <p className="hint">Drag items into the car or use + and −. Click anything in the car to take it out.</p>
+          <p className="hint">{t('Drag items into the car or use + and −. Click anything in the car to take it out.')}</p>
         </div>
 
         <div className="panel-box party-panel">
-          <h3>Who and what is coming</h3>
+          <h3>{t('Who and what is coming')}</h3>
           <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
-          <p className="note">We’ll look for cars with {n.pax}+ seats{n.bags ? ` and room for ${n.bags}+ bags` : ''}.</p>
+          <p className="note">{n.bags ? t('We’ll look for cars with {pax}+ seats and room for {bags}+ bags.', { pax: n.pax, bags: n.bags }) : t('We’ll look for cars with {pax}+ seats.', { pax: n.pax })}</p>
         </div>
         </div>
 
         <div className="pair stacked">
         <div className="panel-box">
-          <h3>Prices by pickup day <span className="note">· cheapest car, per day</span></h3>
+          <h3>{t('Prices by pickup day')} <span className="note">{t('· cheapest car, per day')}</span></h3>
           <Calendar search={search} setSearch={setSearch} loc={loc} pax={n.pax} />
         </div>
         <div className="panel-box">
-          <h3>Pickup &amp; return</h3>
+          <h3>{t('Pickup & return')}</h3>
           {loc?.lat != null ? (
             <iframe
-              className="map" title={`Map of ${loc.title}`} loading="lazy"
+              className="map" title={t('Map of {title}', { title: loc.title })} loading="lazy"
               src={`https://www.openstreetmap.org/export/embed.html?bbox=${loc.lng - 0.03}%2C${loc.lat - 0.017}%2C${loc.lng + 0.03}%2C${loc.lat + 0.017}&layer=mapnik&marker=${loc.lat}%2C${loc.lng}`}
             />
-          ) : <div className="map map-empty">{locError ? '' : 'Finding the branch…'}</div>}
+          ) : <div className="map map-empty">{locError ? '' : t('Finding the branch…')}</div>}
           <p className="note">
-            {locError ? <span className="bad-text">{locError}</span> : loc ? <><b>{loc.title}</b>{loc.address ? ` · ${loc.address}` : ''}<br />{hoursNote(loc)}{hoursNote(loc) ? ' · ' : ''}Same branch for return</> : 'Looking up the nearest Sixt branch…'}
+            {locError ? <span className="bad-text">{locError}</span> : loc ? <><b>{loc.title}</b>{loc.address ? ` · ${loc.address}` : ''}<br />{hoursNote(loc)}{hoursNote(loc) ? ' · ' : ''}{t('Same branch for return')}</> : t('Looking up the nearest Sixt branch…')}
           </p>
         </div>
         </div>
       </div>
 
-      <details className="api"><summary>Show the GetOffers call this search makes</summary>
-        <pre>{apiArgs ? `GetOffers ${JSON.stringify(apiArgs, null, 2)}${clientSide.length ? `\n\n// Done in the app after the call (GetOffers has no option for it):\n// ${clientSide.join(', ')}` : ''}` : 'Waiting for the branch to be resolved (SuggestLocations, then SelectLocation).'}</pre>
+      <details className="api"><summary>{t('Show the GetOffers call this search makes')}</summary>
+        <pre>{apiArgs ? `GetOffers ${JSON.stringify(apiArgs, null, 2)}${clientSide.length ? `\n\n${t('// Done in the app after the call (GetOffers has no option for it):')}\n// ${clientSide.join(', ')}` : ''}` : t('Waiting for the branch to be resolved (SuggestLocations, then SelectLocation).')}</pre>
       </details>
-      <p className="foot"><Info /> Cars, prices and availability come live from the Sixt MCP stage server.</p>
+      <p className="foot"><Info /> {t('Cars, prices and availability come live from the Sixt MCP stage server.')}</p>
     </section>
   )
 }

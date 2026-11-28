@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { roofSlots } from '../trip/engine.js'
+import { t } from '../i18n.js'
 
 // Top-down cutaway of the car: seats with people, the trunk with bags,
 // the roof box above, and anything that doesn't fit on the ground below.
@@ -76,11 +77,11 @@ function Person({ x, y, child, driver, seat, onClick }) {
   const s = child ? 0.75 : 1
   return (
     <g className="scene-item" onClick={onClick} transform={`translate(${x} ${y})`}>
-      <title>{child ? 'Child' : driver ? 'Driver' : 'Adult'} (click to remove)</title>
+      <title>{t('{item} (click to remove)', { item: t(child ? 'Child' : driver ? 'Driver' : 'Adult') })}</title>
       {child && seat && seat !== 'none' && (
         <g>
           <rect x={-27} y={-24} width={50} height={48} rx={10} className="cseat" />
-          <text x={-2} y={36} transform="rotate(-90 -2 36)" className="tiny accent" textAnchor="middle">{seat}</text>
+          <text x={-2} y={36} transform="rotate(-90 -2 36)" className="tiny accent" textAnchor="middle">{t({ baby: 'Baby seat', toddler: 'Toddler seat', booster: 'Booster seat' }[seat] || seat)}</text>
         </g>
       )}
       <ellipse cx={-4 * s} cy={0} rx={13 * s} ry={20 * s} className="shoulders" />
@@ -94,7 +95,7 @@ function Bag({ x, y, w, h, kind, onClick, bad }) {
   const label = kind === 'large' ? 'Suitcase' : kind === 'carry' ? 'Bag' : kind === 'dog' ? 'Dog' : 'Skis'
   return (
     <g className="scene-item" onClick={onClick}>
-      <title>{label} (click to remove)</title>
+      <title>{t('{item} (click to remove)', { item: t(label) })}</title>
       {kind === 'skis' ? (
         <g>
           <rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} rx={6} className={bad ? 'bag bad' : 'bag ghost'} />
@@ -113,7 +114,7 @@ function Bag({ x, y, w, h, kind, onClick, bad }) {
           <rect x={x + w / 2 - 9} y={y + 7} width={18} height={4} rx={2} className="handle" />
         </g>
       )}
-      {w >= 64 && <text x={x + w / 2} y={y + h / 2 + 4} transform={`rotate(-90 ${x + w / 2} ${y + h / 2 + 4})`} className="tiny" textAnchor="middle">{label}</text>}
+      {w >= 64 && <text x={x + w / 2} y={y + h / 2 + 4} transform={`rotate(-90 ${x + w / 2} ${y + h / 2 + 4})`} className="tiny" textAnchor="middle">{t(label)}</text>}
     </g>
   )
 }
@@ -167,7 +168,7 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => { e.preventDefault(); setDragOver(false); const k = e.dataTransfer.getData('text/plain'); if (k) onAdd(k) }}
     >
-      <svg viewBox={`0 0 ${VB_H} ${VB_W}`} role="img" aria-label={`${car.name} seen from above, front at the bottom, with your passengers and luggage`}>
+      <svg viewBox={`0 0 ${VB_H} ${VB_W}`} role="img" aria-label={t('{car} seen from above, front at the bottom, with your passengers and luggage', { car: t(car.name) })}>
         <g transform={`translate(${VB_H} 0) rotate(90)`}>
         {trip.mode === 'winter' && flakes.map((f, i) => <circle key={i} cx={f.x} cy={f.y} r={f.r} className="flake" />)}
         {trip.mode === 'beach' && <circle cx={VB_W - 46} cy={46} r={26} className="sun" />}
@@ -225,12 +226,12 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
         </g>
         {/* Labels live outside the rotated group so they stay readable */}
         <text x={VB_H / 2} y={x0 - 10} textAnchor="middle" className="tiny muted">
-          TRUNK {fit.need > fit.cap ? `· ${fit.need}/${fit.cap} slots` : `· ${Math.min(fit.need, car.trunk)}/${car.trunk} slots`}
+          {t('TRUNK')} {fit.need > fit.cap ? `· ${fit.need}/${fit.cap}` : `· ${Math.min(fit.need, car.trunk)}/${car.trunk}`} {t('slots')}
         </text>
-        {roofBox && <text x={VB_H - roofY} y={roofX - 6} textAnchor="end" className="tiny accent">ROOF BOX</text>}
-        {overflow.length > 0 && <text x={8} y={x0 - 10} className="tiny bad-text">DOESN'T FIT</text>}
+        {roofBox && <text x={VB_H - roofY} y={roofX - 6} textAnchor="end" className="tiny accent">{t('ROOF BOX')}</text>}
+        {overflow.length > 0 && <text x={8} y={x0 - 10} className="tiny bad-text">{t("DOESN'T FIT")}</text>}
       </svg>
-      {dragOver && <div className="drop-hint">Drop to pack it</div>}
+      {dragOver && <div className="drop-hint">{t('Drop to pack it')}</div>}
     </div>
   )
 }

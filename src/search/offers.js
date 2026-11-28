@@ -1,5 +1,6 @@
 // Turns "what the person wants" into GetOffers calls, and relaxes filters when nothing matches.
 import { getOffers, GROUPS, perDay } from '../api/sixt.js'
+import { t } from '../i18n.js'
 
 export const GROUP_LABEL = { SUV: 'SUV', VAN: 'Van', ESTATE: 'Estate' }
 
@@ -15,14 +16,14 @@ export function needs(trip) {
 export function constraints(trip, want) {
   const n = needs(trip)
   const c = []
-  if (n.pax > 1) c.push({ key: 'pax', label: `${n.pax} seats`, filter: { pax: n.pax } })
-  if (want.group) c.push({ key: 'group', label: GROUP_LABEL[want.group], filter: { groups: GROUPS[want.group] } })
-  if (want.electric) c.push({ key: 'electric', label: 'Electric', filter: { electric: true } })
-  if (want.noEv) c.push({ key: 'noEv', label: 'Not electric', client: (o) => !o.is_electric })
-  if (want.hybrid) c.push({ key: 'hybrid', label: 'Hybrid', client: (o) => o.is_hybrid })
+  if (n.pax > 1) c.push({ key: 'pax', label: t('{n} seats', { n: n.pax }), filter: { pax: n.pax } })
+  if (want.group) c.push({ key: 'group', label: t(GROUP_LABEL[want.group]), filter: { groups: GROUPS[want.group] } })
+  if (want.electric) c.push({ key: 'electric', label: t('Electric'), filter: { electric: true } })
+  if (want.noEv) c.push({ key: 'noEv', label: t('Not electric'), client: (o) => !o.is_electric })
+  if (want.hybrid) c.push({ key: 'hybrid', label: t('Hybrid'), client: (o) => o.is_hybrid })
   const bags = want.bags4 ? Math.max(4, n.bags) : n.bags
-  if (bags > 0) c.push({ key: 'bags', label: `${bags}+ bags`, filter: { bags } })
-  if (want.trans) c.push({ key: 'trans', label: want.trans === 'manual' ? 'Manual' : 'Automatic', filter: { trans: want.trans } })
+  if (bags > 0) c.push({ key: 'bags', label: t('{n}+ bags', { n: bags }), filter: { bags } })
+  if (want.trans) c.push({ key: 'trans', label: want.trans === 'manual' ? t('Manual') : t('Automatic'), filter: { trans: want.trans } })
   return c
 }
 

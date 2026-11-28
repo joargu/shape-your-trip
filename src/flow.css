@@ -171,3 +171,33 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 
 .col-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .dates .month { font-weight: 700; font-size: 13px; margin: 6px 0 2px; }
+/* Language switch: a quiet pill with a sliding thumb, matching the step tabs */
+.lang { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); }
+.lang::before { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 0.2s ease; }
+.lang[data-lang='de']::before { transform: translateX(100%); }
+.lang button { position: relative; z-index: 1; border: 0; background: none; padding: 5px 13px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); border-radius: 999px; transition: color 0.2s; }
+.lang button[aria-pressed='true'] { color: var(--fg); }
+.lang button:hover { color: var(--fg); }
+
+/* Extras: grouped, with quantity steppers */
+.xgroup { display: grid; gap: 8px; }
+.xgroup + .xgroup { margin-top: 10px; }
+.xhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 4px 2px 0; border-top: 1px solid var(--line); padding-top: 12px; }
+.xgroup:first-of-type .xhead { border-top: 0; padding-top: 0; }
+.xhead .count { color: var(--accent); letter-spacing: 0.02em; text-transform: none; font-weight: 700; }
+.opt .p small.each { display: block; font-size: 11.5px; color: var(--accent); font-weight: 700; text-align: right; }
+.opt.multi { cursor: pointer; align-items: center; }
+.opt.multi .qty { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--bg); }
+.opt.multi .qty button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--panel-2); color: var(--fg); font-size: 16px; line-height: 1; }
+.opt.multi .qty button:disabled { opacity: 0.35; }
+.opt.multi .qty span { min-width: 18px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Booking overview in the summary */
+.overview { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.overview ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.overview li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.35; }
+.overview .mk { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; margin-top: 1px; }
+.overview .std .mk { background: var(--good-soft); color: var(--good); }
+.overview .pick { color: var(--fg); font-weight: 600; }
+.overview .pick .mk { background: var(--accent-soft); color: var(--accent); }
+.overview small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }

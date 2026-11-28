@@ -1,8 +1,12 @@
-// Natural-language search without a language model: regexes and a small date parser.
+import { getLang } from '../i18n.js'
+
+// Natural-language search without a language model: regexes and a small date parser (English and German).
 // It only sets what the person said. Missing place, dates and time get defaults marked "assumed".
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-const MON_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?'
+// English and German month names (prefix match: "januar", "dezember", "sept.")
+const MON_KEYS = { jan: 0, feb: 1, mar: 2, 'mär': 2, apr: 3, may: 4, mai: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11, dez: 11 }
+const monIdx = (k) => MON_KEYS[k]
+const MON_RE = '(jan|feb|mär|mar|apr|may|mai(?![a-zäöüß])|jun|jul|aug|sep|okt|oct|nov|dez|dec)[a-zäöüß]*\\.?'
 
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const parseIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
@@ -15,9 +19,13 @@ function nextOccurrence(month, day, today) {
   return d
 }
 
-const DOWS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
-const DOW_RE = '(sun|mon|tue|wed|thu|fri|sat)[a-z]*'
-const SEP = '\\s*(?:-|–|—|to|until|till|through|thru)\\s*'
+const DOW_NAMES = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
+  sun: 0, mon: 1, tues: 2, tue: 2, wed: 3, thurs: 4, thur: 4, thu: 4, fri: 5, sat: 6,
+  sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6, sonnabend: 6,
+}
+const DOW_ALT = Object.keys(DOW_NAMES).sort((a, b) => b.length - a.length).join('|')
+const SEP = '\\s*(?:-|–|—|to|until|till|through|thru|bis)\\s*'
 const ORD = '(?:st|nd|rd|th)?'
 
 function nextWeekday(dow, today, { next = false, strict = false } = {}) {
@@ -53,48 +61,45 @@ function findDates(text, today) {
   })
   // 4-7 dec, 4th to 7th of december
   take(new RegExp(`(\\d{1,2})${ORD}\\.?${SEP}(\\d{1,2})${ORD}\\.?\\s*(?:of\\s+)?${MON_RE}`, 'g'), (m) => {
-    const mo = MONTHS.indexOf(m[3]); const a = nextOccurrence(mo, +m[1], today)
+    const mo = monIdx(m[3]); const a = nextOccurrence(mo, +m[1], today)
     return [a, valid(a.getFullYear(), mo, +m[2])].filter(Boolean)
   })
   // dec 4-7, december 4th to 7th
   take(new RegExp(`${MON_RE}\\s*(\\d{1,2})${ORD}${SEP}(\\d{1,2})${ORD}(?!\\d)`, 'g'), (m) => {
-    const mo = MONTHS.indexOf(m[1]); const a = nextOccurrence(mo, +m[2], today)
+    const mo = monIdx(m[1]); const a = nextOccurrence(mo, +m[2], today)
     return [a, valid(a.getFullYear(), mo, +m[3])].filter(Boolean)
   })
   // dec 4, 4 dec, 4th of december
-  take(new RegExp(`${MON_RE}\\s*(\\d{1,2})${ORD}(?!\\d)`, 'g'), (m) => [nextOccurrence(MONTHS.indexOf(m[1]), +m[2], today)])
-  take(new RegExp(`(\\d{1,2})${ORD}\\.?\\s*(?:of\\s+)?${MON_RE}`, 'g'), (m) => [nextOccurrence(MONTHS.indexOf(m[2]), +m[1], today)])
+  take(new RegExp(`${MON_RE}\\s*(\\d{1,2})${ORD}(?!\\d)`, 'g'), (m) => [nextOccurrence(monIdx(m[1]), +m[2], today)])
+  take(new RegExp(`(\\d{1,2})${ORD}\\.?\\s*(?:of\\s+)?${MON_RE}`, 'g'), (m) => [nextOccurrence(monIdx(m[2]), +m[1], today)])
   // day after tomorrow, in 3 days / 2 weeks
-  take(/day after tomorrow/g, () => [addDays(today, 2)])
-  take(/\bin (\d+|a|one|two|three) (day|week)s?\b/g, (m) => {
-    const n = { a: 1, one: 1, two: 2, three: 3 }[m[1]] ?? +m[1]
-    return [addDays(today, n * (m[2] === 'week' ? 7 : 1))]
+  take(/day after tomorrow|übermorgen/g, () => [addDays(today, 2)])
+  take(/\bin (\d+|a|one|two|three|einem|einer|ein|zwei|drei) (day|week|tag|woche)(?:s|e|en|n)?(?![a-zäöüß])/g, (m) => {
+    const n = { a: 1, one: 1, two: 2, three: 3, ein: 1, einem: 1, einer: 1, zwei: 2, drei: 3 }[m[1]] ?? +m[1]
+    return [addDays(today, n * (/^w/.test(m[2]) ? 7 : 1))]
   })
   // a month on its own: "in january", "mid january", "end of january", "first week of january"
   let monthLen = 0
-  take(new RegExp(`\\b(in\\s+|early\\s+|mid\\s+|late\\s+|end of\\s+|(?:the\\s+)?(?:first|second|last)\\s+week of\\s+)?${MON_RE}(?=\\s|[,.;]|$)`, 'g'), (m) => {
+  take(new RegExp(`\\b(in\\s+|im\\s+|early\\s+|anfang\\s+|mid\\s+|mitte\\s+|late\\s+|end of\\s+|ende\\s+|(?:the\\s+|die\\s+)?(?:first|second|last|erste|zweite|letzte)\\s+(?:week of|woche (?:im|von|des))\\s+)?${MON_RE}(?=\\s|[,.;]|$)`, 'g'), (m) => {
     const pre = (m[1] || '').trim()
     if (m[2] === 'may' && !pre) return null
-    const mo = MONTHS.indexOf(m[2])
+    const mo = monIdx(m[2])
     let day = 1, len = 0
-    if (/^early/.test(pre)) day = 3
-    else if (/^mid/.test(pre)) day = 15
-    else if (/^(late|end)/.test(pre)) day = 25
-    else if (/first week/.test(pre)) { day = 1; len = 7 }
-    else if (/second week/.test(pre)) { day = 8; len = 7 }
-    else if (/last week/.test(pre)) { day = 22; len = 7 }
+    if (/^(early|anfang)/.test(pre)) day = 3
+    else if (/^(mid|mitte)/.test(pre)) day = 15
+    else if (/^(late|end|ende)/.test(pre)) day = 25
+    else if (/first week|erste woche/.test(pre)) { day = 1; len = 7 }
+    else if (/second week|zweite woche/.test(pre)) { day = 8; len = 7 }
+    else if (/last week|letzte woche/.test(pre)) { day = 22; len = 7 }
     let d = nextOccurrence(mo, day, today)
     // "in december" while it is already december: start tomorrow, not in the past
     if (mo === today.getMonth() && d.getFullYear() === today.getFullYear() && d <= today) d = addDays(today, 1)
     monthLen = len
     return [d]
   })
-  // (next|this) friday, friday
-  take(new RegExp(`\\b(?:(next|this|coming)\\s+)?${DOW_RE}\\b`, 'g'), (m) => {
-    const dow = DOWS.indexOf(m[2])
-    // "mon" alone is fine, but skip words that merely start like a weekday
-    if (!new RegExp(`^(${DOWS.join('|')})(day|sday|nesday|rsday|urday|\\.)?$`).test(m[0].replace(/^(next|this|coming)\s+/, ''))) return null
-    const r = [nextWeekday(dow, today, { strict: m[1] === 'next' })]
+  // (next|this) friday, friday / (nächsten) freitag
+  take(new RegExp(`\\b(?:(next|this|coming|nächste[nrms]?|diese[nrms]?|kommende[nrms]?)\\s+)?(${DOW_ALT})\\.?(?![a-zäöüß])`, 'g'), (m) => {
+    const r = [nextWeekday(DOW_NAMES[m[2]], today, { strict: /^(next|nächst)/.test(m[1] || '') })]
     r.wd = true
     return r
   })
@@ -102,13 +107,23 @@ function findDates(text, today) {
   return { dates: hits.map((h) => h.d), wd: hits.map((h) => !!h.wd), masked: s, monthLen }
 }
 
-export const DEFAULT_PLACE = 'Munich Airport'
+export const defaultPlace = (lang) => (lang === 'de' ? 'Flughafen München' : 'Munich Airport')
+export const DEFAULT_PLACE = defaultPlace('en')
 
-export function parse(text, today = new Date()) {
-  const s = ` ${text.toLowerCase()} `
+export function parse(text, today = new Date(), lang = getLang()) {
+  let s = ` ${text.toLowerCase()} `
+  // "um 14 Uhr", "14.30 Uhr": take the time out first so "14.30" isn't read as a date
+  let uhr = null
+  const tu = /\b(\d{1,2})(?:[:.]([0-5]\d))?\s*uhr(?![a-zäöüß])/.exec(s)
+  if (tu && +tu[1] <= 24) {
+    let h = +tu[1] % 24
+    if (/abends|nachmittags/.test(s) && h < 12) h += 12
+    uhr = `${String(h).padStart(2, '0')}:${tu[2] || '00'}`
+    s = s.replace(tu[0], ' '.repeat(tu[0].length))
+  }
   const assumed = new Set()
   const out = {
-    place: DEFAULT_PLACE, from: iso(addDays(today, 1)), to: '', time: '10:00',
+    place: defaultPlace(lang), from: iso(addDays(today, 1)), to: '', time: '10:00',
     party: {}, // only the fields that were mentioned
     want: { group: '', electric: false, noEv: false, hybrid: false, trans: '', cheapest: false, bags4: false },
     bagsWhy: '',
@@ -118,17 +133,23 @@ export function parse(text, today = new Date()) {
   const { dates, wd, masked, monthLen } = findDates(s, today)
 
   // Where: "at/in/near <place>" up to the next keyword or punctuation
-  const place = /\b(?:at|in|near|from)\s+(?!(?:to|until|till|and|for|on|the|with)\b)([a-zäöüß][a-zäöüß.\- ]{2,40}?)(?=\s+(?:tomorrow|today|next|this|for|on|from|until|to|with|at|and|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b|[,.;]|\s*\d|\s*$)/.exec(masked)
-  if (place) out.place = place[1].trim().replace(/\b\w/g, (c) => c.toUpperCase())
-  else assumed.add('place')
+  const KW = 'tomorrow|today|next|this|for|on|from|until|to|with|at|and|morgen|heute|übermorgen|nächste[a-zäöüß]*|diese[a-zäöüß]*|für|ab|vom|bis|mit|um|und|am|im|nach'
+  const place = new RegExp(`\\b(?:at|in|near|from|bei|am|ab|nahe)\\s+(?!(?:${KW}|the|der|die|das|einem|einer|zum|zur)\\b)([a-zäöüß][a-zäöüß.\\- ]{2,40}?)(?=\\s+(?:${KW}|jan|feb|mär|mar|apr|may|mai|jun|jul|aug|sep|okt|oct|nov|dez|dec)(?![a-zäöüß])|[,.;]|\\s*\\d|\\s*$)`).exec(masked)
+  if (place) out.place = place[1].trim().replace(/(^|[\s-])([a-zäöü])/g, (_, a, c) => a + c.toUpperCase())
+  else {
+    // No "at/in": still recognise "Flughafen Köln", "Berlin Airport", "Hauptbahnhof Hamburg"
+    const bare = /\b(flughafen\s+[a-zäöüß][a-zäöüß-]+|hauptbahnhof\s+[a-zäöüß][a-zäöüß-]+|[a-zäöüß][a-zäöüß-]+\s+(?:airport|hauptbahnhof|central station))/.exec(masked)
+    if (bare) out.place = bare[1].replace(/(^|[\s-])([a-zäöü])/g, (_, x, c) => x + c.toUpperCase())
+    else assumed.add('place')
+  }
 
   // When
   let len = 1
   let explicit = false
-  const WORDS = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }
-  const forDays = /\b(?:for\s+)?(\d+|a|one|two|three|four|five|six|seven)[ -](day|night|week)s?\b(?!\s*(?:from|ago))/.exec(masked)
-  if (forDays && !/\bin\s*$/.test(masked.slice(0, forDays.index))) {
-    len = (WORDS[forDays[1]] ?? +forDays[1]) * (forDays[2] === 'week' ? 7 : 1); explicit = true
+  const WORDS = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4, 'fünf': 5, sechs: 6, sieben: 7 }
+  const forDays = /\b(?:for\s+|für\s+)?(\d+|a|one|two|three|four|five|six|seven|ein|eine|einen|zwei|drei|vier|fünf|sechs|sieben)[ -](day|night|week|tag|nacht|nächt|woche(?!nend))[a-zäöüß]*(?!\s*(?:from|ago))/.exec(masked)
+  if (forDays && !/\b(?:in|im)\s*$/.test(masked.slice(0, forDays.index))) {
+    len = (WORDS[forDays[1]] ?? +forDays[1]) * (/^w/.test(forDays[2]) ? 7 : 1); explicit = true
   }
   if (dates.length) {
     out.from = iso(dates[0]); explicit = true
@@ -136,53 +157,54 @@ export function parse(text, today = new Date()) {
     // "friday to monday": the second weekday is the next one after the first
     if (dates[1] && wd[1]) while (dates[1] <= dates[0]) dates[1] = addDays(dates[1], 7)
     if (dates[1] && dates[1] > dates[0]) out.to = iso(dates[1])
-  } else if (/\bweekend\b/.test(s) && !/(next|this) weekend/.test(s)) {
+  } else if (/weekend|wochenende/.test(s) && !/(next|this) weekend|(nächste|kommende|dieses)[a-zäöüß]* wochenende/.test(s)) {
     out.from = iso(nextWeekday(6, today)); len = 2; explicit = true
-  } else if (/next weekend/.test(s)) {
+  } else if (/next weekend|(nächste|kommende)[a-zäöüß]* wochenende/.test(s)) {
     const sat = addDays(today, ((6 - today.getDay() + 7) % 7) + 7 || 7)
     out.from = iso(sat); len = 2; explicit = true
-  } else if (/this weekend/.test(s)) {
+  } else if (/this weekend|dieses wochenende/.test(s)) {
     out.from = iso(addDays(today, (6 - today.getDay() + 7) % 7)); len = 2; explicit = true
-  } else if (/\btoday\b/.test(s)) { out.from = iso(today); explicit = true }
-  else if (/\btomorrow\b/.test(s)) explicit = true
-  else if (/next week\b/.test(s)) { out.from = iso(addDays(today, 7 - ((today.getDay() + 6) % 7))); len = 3; explicit = true }
+  } else if (/\b(today|heute)\b/.test(s)) { out.from = iso(today); explicit = true }
+  else if (/\b(tomorrow|morgen)\b/.test(s)) explicit = true
+  else if (/next week\b|nächste woche/.test(s)) { out.from = iso(addDays(today, 7 - ((today.getDay() + 6) % 7))); len = 3; explicit = true }
   if (!out.to) out.to = iso(addDays(parseIso(out.from), len))
   if (!explicit) assumed.add('dates')
 
   const t24 = /\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*(?:am|pm))/.exec(masked)
   const t = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)/.exec(s)
-  if (t24 && !t) out.time = `${t24[1].padStart(2, '0')}:${t24[2]}`
+  if (uhr) out.time = uhr
+  else if (t24 && !t) out.time = `${t24[1].padStart(2, '0')}:${t24[2]}`
   else if (t) { const h = (+t[1] % 12) + (t[3] === 'pm' ? 12 : 0); out.time = `${String(h).padStart(2, '0')}:${t[2] || '00'}` }
   else assumed.add('time')
 
   // Who and what
-  const kids = /(\d+)\s*(kids|children|child|toddlers?|babies|baby)/.exec(s)
-  const pax = /(\d+)\s*(people|persons?|passengers|adults|of us|travell?ers)/.exec(s)
+  const kids = /(\d+)\s*(kids|children|child|toddlers?|babies|baby|kinder(?:n)?|kind(?![a-zäöüß])|kleinkinder|kleinkind|babys?)/.exec(s)
+  const pax = /(\d+)\s*(people|persons?|passengers|adults|of us|travell?ers|personen|erwachsene[nr]?|leute|reisende|mitfahrer)/.exec(s)
   const kidCount = kids ? +kids[1] : 0
   if (pax || kids) {
     const total = pax ? +pax[1] : 0
-    out.party.adults = Math.max(1, pax ? (/adults/.test(pax[2]) ? total : total - kidCount) : 2)
+    out.party.adults = Math.max(1, pax ? (/adults|erwachsene/.test(pax[2]) ? total : total - kidCount) : 2)
     out.party.childCount = kidCount
   }
-  const bags = /(\d+)\s*(bags|suitcases|luggage|cases)/.exec(s)
+  const bags = /(\d+)\s*(bags|suitcases|luggage|cases|koffer|taschen|gepäckstücke|gepäck)/.exec(s)
   if (bags) out.party.large = +bags[1]
   else {
-    const vague = /(lots of|plenty of|a lot of|loads of|big|large|heavy|much) (luggage|bags|suitcases)|ski (trip|gear|holiday)/.exec(s)
+    const vague = /(lots of|plenty of|a lot of|loads of|big|large|heavy|much|viel(?:e|em)?|jede menge|große?s?|schwere?s?) (luggage|bags|suitcases|gepäck|koffer)|ski (trip|gear|holiday)|ski(?:urlaub|reise|tour)/.exec(s)
     if (vague) { out.party.large = 4; out.bagsWhy = vague[0] }
   }
-  const skis = /(\d+)?\s*(?:pairs? of )?(skis|snowboards?)/.exec(s)
+  const skis = /(\d+)?\s*(?:pairs? of |paar )?(skis|skier|(?<=paar )ski(?![a-zäöüß])|snowboards?)/.exec(s)
   if (skis) out.party.skis = skis[1] ? +skis[1] : 1
-  if (/\bdog\b/.test(s)) out.party.dog = true
+  if (/\b(dog|hund)\b/.test(s)) out.party.dog = true
 
   // Filters
   if (/\bsuv\b/.test(s)) out.want.group = 'SUV'
-  if (/\bvan\b/.test(s)) out.want.group = 'VAN'
+  if (/\b(van|transporter|bus)\b/.test(s)) out.want.group = 'VAN'
   if (/estate|wagon|kombi/.test(s)) out.want.group = 'ESTATE'
-  if (/(not|no|non|without)[ -](an? )?(electric|ev)\b|petrol|diesel/.test(s)) out.want.noEv = true
-  else if (/electric|\bev\b/.test(s)) out.want.electric = true
+  if (/(not|no|non|without|kein(?:e|en)?|nicht|ohne)[ -](an? |ein(?:en|e)? )?(electric|ev\b|elektr[a-zäöüß]*)|petrol|diesel|benzin/.test(s)) out.want.noEv = true
+  else if (/electric|\bev\b|elektr[a-zäöüß]*/.test(s)) out.want.electric = true
   if (/hybrid/.test(s)) out.want.hybrid = true
-  if (/automatic/.test(s)) out.want.trans = 'automatic'
-  if (/manual/.test(s)) out.want.trans = 'manual'
-  if (/cheap/.test(s)) out.want.cheapest = true
+  if (/automatic|automatik|automatisch/.test(s)) out.want.trans = 'automatic'
+  if (/manual|manuell|schalt/.test(s)) out.want.trans = 'manual'
+  if (/cheap|günstig|billig|preiswert/.test(s)) out.want.cheapest = true
   return out
 }

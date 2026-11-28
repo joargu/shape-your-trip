@@ -7,15 +7,37 @@ import {
 } from '../api/sixt.js'
 import { findOffers, loadMore } from '../search/offers.js'
 import { parseIso } from '../search/parse.js'
+import { t, plural, useLang, eur, niceDate } from '../i18n.js'
 
-const eur = (v) => '€' + (v ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const nice = (s) => parseIso(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const nice = (s) => niceDate(parseIso(s))
 // Mileage prices are differences to the default plan, so they can be negative: "-1.19 EUR one-time".
 function deltaLabel(label) {
-  const m = /(-)?\s*([\d.,]+)\s*EUR\s*(one-time|\/\s*day)?/i.exec(label || '')
+  const m = /(-)?\s*([\d.,]+)\s*EUR\s*(one-time|einmalig|\/\s*day|\/\s*tag)?/i.exec(label || '')
   if (!m) return label || ''
-  return `${m[1] ? '−' : '+'}${eur(parseFloat(m[2].replace(',', '.')))}${/day/i.test(m[3] || '') ? '/day' : ' once'}`
+  return `${m[1] ? '−' : '+'}${eur(parseFloat(m[2].replace(',', '.')))}${/day|tag/i.test(m[3] || '') ? t('/day') : t(' once')}`
 }
+// Extras grouped by what they are for. Anything unknown lands in "More".
+const EXTRA_GROUPS = [
+  { id: 'family', title: 'Kids & family', codes: ['CS', 'BS', 'BO'] },
+  { id: 'winter', title: 'Winter & mountains', codes: ['SC', 'SR'] },
+  { id: 'road', title: 'On the road', codes: ['AD', 'UF', 'NG', 'VB'] },
+  { id: 'service', title: 'Service & convenience', codes: ['M1', 'C2', 'FF'] },
+  { id: 'flex', title: 'Flexibility', codes: ['S4', 'S5'] },
+  { id: 'cover', title: 'Extra protection', codes: [], test: (a) => a.is_protection },
+]
+const KIDS = ['CS', 'BS', 'BO']
+function groupExtras(addons) {
+  const left = new Set(addons.map((a) => a.charge_code))
+  const out = EXTRA_GROUPS.map((g) => {
+    const items = addons.filter((a) => (g.codes.includes(a.charge_code) || (g.test && g.test(a))) && left.has(a.charge_code))
+    items.forEach((a) => left.delete(a.charge_code))
+    return { ...g, items }
+  })
+  const more = addons.filter((a) => left.has(a.charge_code))
+  if (more.length) out.push({ id: 'more', title: 'More', items: more })
+  return out.filter((g) => g.items.length)
+}
+const qtyOf = (a) => a.quantity ?? (a.is_selected ? 1 : 0)
 const NO_PROTECTION = '999999'
 const EMPTY_DRIVER = { first: '', last: '', email: '', phone: '', birth: '' }
 
@@ -54,7 +76,78 @@ function Opt({ type, name, checked, onChange, title, desc, price, tag, disabled 
   )
 }
 
+// "Your booking overview": what is always included, then what was chosen on this page.
+function Overview({ mile, prot, protId, extras, info }) {
+  const std = [t('Liability insurance'), t('24/7 roadside assistance'), t('Winter-ready tyres')]
+  const extra = mile?.extra_mileage_cost ? parsePriceLabel(mile.extra_mileage_cost).amount : null
+  const km = !mile ? null : extra != null
+    ? t('{km} included, then {price} for each additional km', { km: mile.title, price: eur(extra) })
+    : [mile.title, mile.description].filter(Boolean).join(' · ')
+  const flex = extras.find((a) => /flex|cancel|kündig|storn/i.test(info[a.charge_code]?.title || a.title || a.name || ''))
+  const chosen = []
+  if (prot && protId !== NO_PROTECTION) {
+    chosen.push({ k: 'prot', text: prot.name, sub: [...(prot.features || []), prot.deductible_text].filter(Boolean).join(' · ') })
+  }
+  for (const a of extras) {
+    const title = info[a.charge_code]?.title || a.title || a.name
+    chosen.push({ k: a.charge_code, text: `${qtyOf(a) > 1 ? `${qtyOf(a)}× ` : ''}${title}` })
+  }
+  return (
+    <div className="overview">
+      <h3>{t('Your booking overview')}</h3>
+      <ul>
+        {std.map((x) => <li key={x} className="std"><span className="mk">✓</span>{x}</li>)}
+        {km && <li className="std"><span className="mk">✓</span>{km}</li>}
+        {!flex && <li className="std"><span className="mk">✓</span>{t('Booking option: Our best price – free cancellation and rebooking within 24 hours.')}</li>}
+        {chosen.map((c) => (
+          <li key={c.k} className="pick"><span className="mk">+</span><span>{c.text}{c.sub && <small>{c.sub}</small>}</span></li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function Extra({ a, info, qty, busy, suggested, onQty }) {
+  const max = info.max_quantity || 1
+  const pr = parsePriceLabel(info.price_label)
+  const price = `+${eur(pr.amount)}${pr.per === 'day' ? t('/day') : t(' once')}`
+  const on = qty > 0
+  const body = (
+    <>
+      <div>
+        <div className="t">{info.title}{suggested && <span className="tag">{suggested}</span>}</div>
+        {info.description && <div className="d">{info.description}</div>}
+      </div>
+      <div className="p">
+        {price}
+        {max > 1 && on && <small className="each">{t('{n}× selected', { n: qty })}</small>}
+      </div>
+    </>
+  )
+  if (max === 1) {
+    return (
+      <label className={`opt ${on ? 'on' : ''}`}>
+        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => onQty(e.target.checked ? 1 : 0)} />
+        {body}
+      </label>
+    )
+  }
+  // More than one allowed: clicking the card adds one, the stepper sets the number.
+  return (
+    <div className={`opt multi ${on ? 'on' : ''}`} onClick={() => { if (!busy && !on) onQty(1) }} role="group" aria-label={info.title}>
+      {body}
+      <div className="qty" onClick={(e) => e.stopPropagation()}>
+        <button type="button" disabled={busy || qty <= 0} onClick={() => onQty(qty - 1)} aria-label={t('Remove {item}', { item: info.title })}>−</button>
+        <span>{qty}</span>
+        <button type="button" disabled={busy || qty >= max} onClick={() => onQty(qty + 1)} aria-label={t('Add {item}', { item: info.title })}>+</button>
+      </div>
+    </div>
+  )
+}
+
 export default function Review({ offer, search, trip, want, onBack, onDone }) {
+  const lang = useLang()
+  const langRef = useRef(lang)
   const [cur, setCur] = useState(offer)
   const [st, setSt] = useState({ phase: 'loading', mileage: [], packages: [], addons: [], summary: null, total: null, busy: false, error: '' })
   const [open, setOpen] = useState({ mileage: false, protect: false, extras: false, driver: true })
@@ -69,21 +162,24 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
   const choices = useRef({ mileage: null, protection: null, addons: {}, driver: null })
   const curRef = useRef(offer)
   const bumpRef = useRef(null)
+  const info = useRef({}) // first-seen texts per extra: a selected extra comes back without its description
 
   const say = (msg) => { setToast(msg); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 5200) }
   const days = Math.max(1, Math.round((parseIso(search.to) - parseIso(search.from)) / 864e5))
 
-  const apply = (r) => setSt((s) => ({
+  const remember = (list) => { for (const a of list || []) { const i = info.current[a.charge_code] ||= {}; i.title ||= a.title || a.name; i.description ||= a.description; i.price_label ||= a.price_label; i.max_quantity ||= a.max_quantity; i.is_protection ||= a.is_protection } }
+  const apply = (r) => { remember(r.addons); setSt((s) => ({
     ...s,
     mileage: r.mileage_plans ?? s.mileage, packages: r.packages ?? s.packages, addons: r.addons ?? s.addons,
     total: money(r.total_price) ?? s.total,
-  }))
+  })) }
 
   async function start(o, reapply = false) {
     const b = await createBooking(o)
     idRef.current = b.booking_id
     holdEnd.current = Date.now() + 59 * 60e3
     const opts = await loadOptions(b.booking_id)
+    remember(opts.addons)
     let next = { ...opts, total: money(b.total_price) }
     if (reapply) {
       // Put back what the person had chosen, so an expired offer doesn't cost them their work.
@@ -125,7 +221,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
       curRef.current = fresh
       setCur(fresh)
       await start(fresh, true)
-      say(`Your offer timed out, so we fetched a fresh one. Same ${fresh.title}, and your choices are kept.`)
+      say(t('Your offer timed out, so we fetched a fresh one. Same {title}, and your choices are kept.', { title: fresh.title }))
     } finally { recovering.current = false }
   }
 
@@ -135,6 +231,23 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
     start(offer).catch((e) => setSt((s) => ({ ...s, phase: 'error', error: e.message })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offer.offer_id])
+
+  // Language switched while reviewing: fetch the option texts again in the new language.
+  useEffect(() => {
+    if (langRef.current === lang) return
+    langRef.current = lang
+    if (!idRef.current) return
+    info.current = {}
+    ;(async () => {
+      try {
+        const opts = await loadOptions(idRef.current)
+        remember(opts.addons)
+        const summary = await getSummary(idRef.current)
+        setSt((s) => ({ ...s, ...opts, summary }))
+      } catch { /* keep the old texts */ }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang])
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -161,13 +274,13 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
         await recover()
       }
       bumpRef.current?.classList.remove('bump'); void bumpRef.current?.offsetWidth; bumpRef.current?.classList.add('bump')
-    } catch (e) { say(`That didn’t work: ${e.message}`) }
+    } catch (e) { say(t('That didn’t work: {error}', { error: e.message })) }
     finally { setSt((s) => ({ ...s, busy: false })) }
   }
 
   const pickMileage = (plan) => act((id) => setMileage(id, plan), () => { choices.current.mileage = st.mileage.find((m) => m.plan_number === plan)?.title ?? null })
   const pickProtection = (pid) => act((id) => setProtection(id, pid), () => { choices.current.protection = pid })
-  const toggleAddon = (code, on) => act((id) => setAddon(id, code, on ? 1 : 0), () => { choices.current.addons[code] = on ? 1 : 0 })
+  const setExtra = (code, qty) => act((id) => setAddon(id, code, qty), () => { choices.current.addons[code] = qty })
   const simulateExpiry = () => { idRef.current = 'expired-draft'; const sel = st.mileage.find((m) => m.is_selected)?.plan_number || '1'; pickMileage(sel) }
 
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }))
@@ -175,16 +288,16 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
 
   async function book() {
     const missing = Object.entries(driver).filter(([, v]) => !v.trim()).map(([k]) => k)
-    if (missing.length) { setOpen((o) => ({ ...o, driver: true })); say('Add the driver details first, we need them to book.'); return }
-    if (!driver.phone.trim().startsWith('+')) { setOpen((o) => ({ ...o, driver: true })); say('The phone number needs its country code, for example +49 151 12345678.'); return }
+    if (missing.length) { setOpen((o) => ({ ...o, driver: true })); say(t('Add the driver details first, we need them to book.')); return }
+    if (!driver.phone.trim().startsWith('+')) { setOpen((o) => ({ ...o, driver: true })); say(t('The phone number needs its country code, for example +49 151 12345678.')); return }
     choices.current.driver = driver
     setSt((s) => ({ ...s, busy: true }))
     try {
       try { await setDriver(idRef.current, driver) } catch (e) { if (!isExpiry(e)) throw e; await recover() }
       const sum = await getSummary(idRef.current)
-      if (sum.missing_driver_fields?.length) throw new Error(`Still missing: ${sum.missing_driver_fields.join(', ')}`)
+      if (sum.missing_driver_fields?.length) throw new Error(t('Still missing: {fields}', { fields: sum.missing_driver_fields.join(', ') }))
       setConfirm({ sum, sms: 'no', accepted: {} })
-    } catch (e) { say(`Couldn’t prepare the booking: ${e.message}`) }
+    } catch (e) { say(t('Couldn’t prepare the booking: {error}', { error: e.message })) }
     finally { setSt((s) => ({ ...s, busy: false })) }
   }
 
@@ -198,20 +311,21 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
       onDone({ result, sum, offer: curRef.current })
     } catch (e) {
       setConfirm(null)
-      say(`The booking wasn’t confirmed: ${e.message}`)
+      say(t('The booking wasn’t confirmed: {error}', { error: e.message }))
     } finally { setSt((s) => ({ ...s, busy: false })) }
   }
 
   if (st.phase === 'error') {
-    return <section className="s-review"><div className="empty">Couldn’t start the booking: {st.error}<br /><button type="button" className="btn ghost" onClick={onBack} style={{ marginTop: 10 }}>Back to cars</button></div></section>
+    return <section className="s-review"><div className="empty">{t('Couldn’t start the booking: {error}', { error: st.error })}<br /><button type="button" className="btn ghost" onClick={onBack} style={{ marginTop: 10 }}>{t('Back to cars')}</button></div></section>
   }
 
   const left = Math.max(0, holdEnd.current - now)
-  const hold = holdEnd.current ? `Price held for ${Math.floor(left / 60e3)}:${String(Math.floor((left % 60e3) / 1e3)).padStart(2, '0')}` : ''
+  const hold = holdEnd.current ? t('Price held for {time}', { time: `${Math.floor(left / 60e3)}:${String(Math.floor((left % 60e3) / 1e3)).padStart(2, '0')}` }) : ''
   const mile = st.mileage.find((m) => m.is_selected)
   const protId = st.packages.find((p) => p.is_selected)?.id ?? NO_PROTECTION
   const prot = st.packages.find((p) => p.id === protId)
-  const extras = st.addons.filter((a) => a.is_selected)
+  const extras = st.addons.filter((a) => qtyOf(a) > 0)
+  const groups = groupExtras(st.addons.map((a) => ({ ...a, ...Object.fromEntries(Object.entries(info.current[a.charge_code] || {}).filter(([, v]) => v != null)), quantity: qtyOf(a), is_selected: qtyOf(a) > 0 })))
   const breakdown = (st.summary?.price_breakdown || []).filter((g) => g.type !== 'TOTAL')
   const totalLabel = st.summary?.total_price || (st.total != null ? `${st.total.toFixed(2)} EUR` : '')
   const total = money(totalLabel)
@@ -219,9 +333,9 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
 
   return (
     <section className="s-review">
-      <div className="eyebrow">Step 3 of 3</div>
-      <h1>Review and book</h1>
-      <p className="lede">We picked sensible defaults. Open any section to change it, and the total updates as you go.</p>
+      <div className="eyebrow">{t('Step 3 of 3')}</div>
+      <h1>{t('Review and book')}</h1>
+      <p className="lede">{t('We picked sensible defaults. Open any section to change it, and the total updates as you go.')}</p>
 
       <div className="review">
         <div>
@@ -231,95 +345,99 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
               <h2>{cur.title}</h2>
               <div className="sub">{cur.subtitle}</div>
               <div className="note">{search.place} · {nice(search.from)} {search.time} → {nice(search.to)} {search.time}</div>
-              <button type="button" className="link" onClick={onBack}>Change car</button>
+              <button type="button" className="link" onClick={onBack}>{t('Change car')}</button>
             </div>
           </div>
 
           {loading ? <div className="sec skeleton" style={{ height: 180 }} /> : (
             <>
-              <Section title="Mileage" open={open.mileage} onToggle={() => toggle('mileage')}
-                cur={mile ? `${mile.title}${mile.price_label ? ` · ${deltaLabel(mile.price_label)}` : ' · included'}` : '…'}>
+              <Section title={t('Mileage')} open={open.mileage} onToggle={() => toggle('mileage')}
+                cur={mile ? `${mile.title}${mile.price_label ? ` · ${deltaLabel(mile.price_label)}` : t(' · included')}` : '…'}>
                 {st.mileage.map((m) => (
                   <Opt key={m.plan_number} type="radio" name="mileage" checked={!!m.is_selected} disabled={st.busy}
-                    onChange={() => pickMileage(m.plan_number)} title={m.title} desc={m.description} price={m.price_label ? deltaLabel(m.price_label) : 'Included'} />
+                    onChange={() => pickMileage(m.plan_number)} title={m.title} desc={m.description} price={m.price_label ? deltaLabel(m.price_label) : t('Included')} />
                 ))}
               </Section>
 
-              <Section title="Protection" open={open.protect} onToggle={() => toggle('protect')}
-                cur={prot ? `${prot.name}${prot.price ? ` · +${eur(prot.price)}/day` : ' · none'}` : '…'}>
+              <Section title={t('Protection')} open={open.protect} onToggle={() => toggle('protect')}
+                cur={prot ? `${prot.name}${prot.price ? ` · +${eur(prot.price)}${t('/day')}` : ` · ${t('None').toLowerCase()}`}` : '…'}>
                 {st.packages.map((p) => (
                   <Opt key={p.id} type="radio" name="protection" checked={p.id === protId} disabled={st.busy}
                     onChange={() => pickProtection(p.id)} title={p.name}
                     desc={[...(p.features || []), p.deductible_text].filter(Boolean).join(' · ')}
-                    price={p.price ? `+${eur(p.price)}/day` : 'Included'} />
+                    price={p.price ? `+${eur(p.price)}${t('/day')}` : t('Included')} />
                 ))}
               </Section>
 
-              <Section title="Extras" open={open.extras} onToggle={() => toggle('extras')}
-                cur={extras.length ? extras.map((a) => a.title || a.name).join(', ') : 'None added'}>
-                {st.addons.map((a) => {
-                  const pr = parsePriceLabel(a.price_label)
-                  const suggested = trip.children.length > 0 && /seat|booster|child/i.test(a.title || '')
+              <Section title={t('Extras')} open={open.extras} onToggle={() => toggle('extras')}
+                cur={extras.length ? extras.map((a) => `${qtyOf(a) > 1 ? `${qtyOf(a)}× ` : ''}${info.current[a.charge_code]?.title || a.title || a.name}`).join(', ') : t('None added')}>
+                {groups.map((g) => {
+                  const picked = g.items.filter((a) => a.quantity > 0).length
                   return (
-                    <Opt key={a.charge_code} type="checkbox" checked={!!a.is_selected} disabled={st.busy}
-                      onChange={(e) => toggleAddon(a.charge_code, e.target.checked)} title={a.title}
-                      tag={suggested ? `For your ${trip.children.length} child${trip.children.length > 1 ? 'ren' : ''}` : ''}
-                      desc={a.description} price={`+${eur(pr.amount)}${pr.per === 'day' ? '/day' : ' once'}`} />
+                    <div key={g.id} className="xgroup">
+                      <div className="xhead"><span>{t(g.title)}</span>{picked > 0 && <span className="count">{t('{n} selected', { n: picked })}</span>}</div>
+                      {g.items.map((a) => {
+                        const kids = trip.children.length
+                        const suggested = kids > 0 && KIDS.includes(a.charge_code) ? (kids > 1 ? t('For your {n} children', { n: kids }) : t('For your {n} child', { n: 1 })) : ''
+                        return <Extra key={a.charge_code} a={a} info={a} qty={a.quantity} busy={st.busy} suggested={suggested} onQty={(q) => setExtra(a.charge_code, q)} />
+                      })}
+                    </div>
                   )
                 })}
               </Section>
 
-              <Section title="Driver" open={open.driver} onToggle={() => toggle('driver')} cur={driver.first ? `${driver.first} ${driver.last}` : 'Needed to book'}>
+              <Section title={t('Driver')} open={open.driver} onToggle={() => toggle('driver')} cur={driver.first ? `${driver.first} ${driver.last}` : t('Needed to book')}>
                 <div className="form">
-                  <label>First name<input autoComplete="given-name" {...field('first')} /></label>
-                  <label>Last name<input autoComplete="family-name" {...field('last')} /></label>
-                  <label>Email<input type="email" autoComplete="email" {...field('email')} /></label>
-                  <label>Phone<input type="tel" autoComplete="tel" placeholder="+49 151 12345678" {...field('phone')} /></label>
-                  <label>Date of birth<input type="date" {...field('birth')} /></label>
+                  <label>{t('First name')}<input autoComplete="given-name" {...field('first')} /></label>
+                  <label>{t('Last name')}<input autoComplete="family-name" {...field('last')} /></label>
+                  <label>{t('Email')}<input type="email" autoComplete="email" {...field('email')} /></label>
+                  <label>{t('Phone')}<input type="tel" autoComplete="tel" placeholder="+49 151 12345678" {...field('phone')} /></label>
+                  <label>{t('Date of birth')}<input type="date" {...field('birth')} /></label>
                 </div>
-                <p className="note">The phone number needs its country code. The driver must meet the branch’s age and licence rules.</p>
+                <p className="note">{t('The phone number needs its country code. The driver must meet the branch’s age and licence rules.')}</p>
               </Section>
             </>
           )}
-          <p className="note" style={{ marginTop: 14 }}>Testing the expiry handling? <button type="button" className="link" onClick={simulateExpiry} disabled={loading || st.busy}>Simulate an expired offer</button></p>
+          <p className="note" style={{ marginTop: 14 }}>{t('Testing the expiry handling?')} <button type="button" className="link" onClick={simulateExpiry} disabled={loading || st.busy}>{t('Simulate an expired offer')}</button></p>
         </div>
 
         <aside className="panel aside">
-          <h3>Price breakdown</h3>
+          {!loading && <Overview mile={mile} prot={prot} protId={protId} extras={extras} info={info.current} />}
+          <h3>{t('Price breakdown')}</h3>
           <div className={`lines ${st.busy ? 'stale' : ''}`}>
-            {loading && <div className="muted"><span>Creating your booking…</span></div>}
+            {loading && <div className="muted"><span>{t('Creating your booking…')}</span></div>}
             {breakdown.flatMap((g) => g.lines.map((l, i) => (
               <div key={`${g.type}${i}`} className={l.amount < 0 ? 'neg' : ''}><span>{l.description}</span><span>{l.amount < 0 ? '−' : ''}{eur(Math.abs(l.amount))}</span></div>
             )))}
-            {!loading && <div className="total"><span>Total</span><span>{eur(total)}</span></div>}
+            {!loading && <div className="total"><span>{t('Total')}</span><span>{eur(total)}</span></div>}
           </div>
-          <p className="note">Nothing is charged now. You pay at pickup.</p>
+          <p className="note">{t('Nothing is charged now. You pay at pickup.')}</p>
         </aside>
       </div>
 
       <div className="bar">
         <div className="bar-in">
           <div>
-            <div className="meta">Total for {days} day{days > 1 ? 's' : ''} · {cur.title}</div>
+            <div className="meta">{t('Total for {days} · {car}', { days: plural(days, '1 day', '{n} days'), car: cur.title })}</div>
             <div className={`big ${st.busy ? 'stale' : ''}`} ref={bumpRef}>{loading ? '…' : eur(total)}</div>
             <div className="hold">{hold}</div>
           </div>
-          <button type="button" className="book" onClick={book} disabled={loading || st.busy}>Book now · pay at pickup</button>
+          <button type="button" className="book" onClick={book} disabled={loading || st.busy}>{t('Book now · pay at pickup')}</button>
         </div>
       </div>
 
       {toast && <div className="toast" role="status">{toast}</div>}
 
       {confirm && (
-        <div className="modal-back" role="dialog" aria-modal="true" aria-label="Confirm booking">
+        <div className="modal-back" role="dialog" aria-modal="true" aria-label={t('Confirm booking')}>
           <div className="modal">
-            <h2>Confirm your booking</h2>
+            <h2>{t('Confirm your booking')}</h2>
             <p className="note">{confirm.sum.vehicle?.title} · {confirm.sum.pickup_location} · {confirm.sum.pickup_at?.slice(0, 16)} → {confirm.sum.return_at?.slice(0, 16)}</p>
             <div className="lines">
               {(confirm.sum.price_breakdown || []).filter((g) => g.type !== 'TOTAL').flatMap((g) => g.lines.map((l, i) => (
                 <div key={`${g.type}${i}`}><span>{l.description}</span><span>{l.amount < 0 ? '−' : ''}{eur(Math.abs(l.amount))}</span></div>
               )))}
-              <div className="total"><span>Total, pay at pickup</span><span>{confirm.sum.total_price}</span></div>
+              <div className="total"><span>{t('Total, pay at pickup')}</span><span>{confirm.sum.total_price}</span></div>
             </div>
             <div className="terms">
               {confirm.sum.terms.filter((t) => t.confirmation === 'none').map((t) => <p key={t.consent_id} className="note"><Md text={t.text} /></p>)}
@@ -327,7 +445,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
                 <label key={t.consent_id} className="check"><input type="checkbox" checked={!!confirm.accepted[t.consent_id]} onChange={(e) => setConfirm((c) => ({ ...c, accepted: { ...c.accepted, [t.consent_id]: e.target.checked } }))} /><span><Md text={t.text} /></span></label>
               ))}
               {confirm.sum.terms.some((t) => t.type === 'text_message_v2') && (
-                <fieldset className="sms"><legend>Rental updates by message</legend>
+                <fieldset className="sms"><legend>{t('Rental updates by message')}</legend>
                   {[['yes', 'text_message_v2'], ['no', 'no_text_message']].map(([v, type]) => (
                     <label key={v} className="check"><input type="radio" name="sms" checked={confirm.sms === v} onChange={() => setConfirm((c) => ({ ...c, sms: v }))} /><span>{confirm.sum.terms.find((t) => t.type === type)?.text}</span></label>
                   ))}
@@ -335,10 +453,10 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
               )}
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setConfirm(null)} disabled={st.busy}>Go back</button>
+              <button type="button" className="btn ghost" onClick={() => setConfirm(null)} disabled={st.busy}>{t('Go back')}</button>
               <button type="button" className="book" onClick={finish}
                 disabled={st.busy || confirm.sum.terms.some((t) => t.required && !confirm.accepted[t.consent_id])}>
-                {st.busy ? 'Booking…' : 'Yes, book it'}
+                {st.busy ? t('Booking…') : t('Yes, book it')}
               </button>
             </div>
           </div>

@@ -1,4 +1,5 @@
 // Pure functions: everything the UI shows is derived from the trip object here.
+import { t as tr } from '../i18n.js'
 import { CARS, PRICES, CITIES, KM_PER_DAY, LOCAL_KM_PER_DAY, SEAT_TYPES } from './catalog.js'
 
 export const peopleCount = (t) => t.adults + t.children.length
@@ -18,22 +19,22 @@ export const roofSlots = (t) => (t.skis > 0 ? 2 : PRICES.roofBoxSlots)
 export function fitCheck(car, t, roofBox) {
   const problems = []
   const people = peopleCount(t)
-  if (people > car.seats) problems.push(`${car.seats} seats, you are ${people}`)
-  if (t.driverAge != null && t.driverAge < car.minAge) problems.push(`Driver must be ${car.minAge} or older`)
+  if (people > car.seats) problems.push(tr('{seats} seats, you are {people}', { seats: car.seats, people }))
+  if (t.driverAge != null && t.driverAge < car.minAge) problems.push(tr('Driver must be {age} or older', { age: car.minAge }))
   const cap = car.trunk + (roofBox ? roofSlots(t) : 0)
   let need = luggageSlots(t)
   let skisInside = false
   if (t.skis > 0) {
     if (roofBox) {
-      if (t.skis > 4) problems.push('Roof box holds 4 pairs of skis')
+      if (t.skis > 4) problems.push(tr('Roof box holds 4 pairs of skis'))
     } else if (car.throughLoad && t.skis <= 3) {
       need += t.skis
       skisInside = true
     } else {
-      problems.push('Skis need a roof box')
+      problems.push(tr('Skis need a roof box'))
     }
   }
-  if (need > cap) problems.push(`Bags need ${need} slots, trunk has ${cap}`)
+  if (need > cap) problems.push(tr('Bags need {need} slots, trunk has {cap}', { need, cap }))
   return { ok: problems.length === 0, problems, need, cap, skisInside }
 }
 
