@@ -1,4 +1,5 @@
 import compactPhoto from '../assets/cars/compact.webp'
+import { ISO_PHOTOS } from './isoPhotos.js'
 
 // Photos for the "Your trip" drawing, per car id from catalog.js. Kept apart from the
 // catalog so the catalog stays as it is on main.
@@ -14,10 +15,23 @@ export const ISO_CARS = {
   },
 }
 
-// Photo settings for a car: built-in cars by id, live Sixt cars by model name.
+// Angled photos of live Sixt cars, bundled in assets/cars/sixt/ and named after the photo
+// file Sixt sends with each offer (its side view, e.g. …/vw-golf-5d-grey-2024.png). The
+// browser only downloads the ones it shows.
+const PHOTO_URLS = import.meta.glob('../assets/cars/sixt/*.webp', { eager: true, query: '?url', import: 'default' })
+function livePhoto(image) {
+  const name = (image || '').split('/').pop().replace(/\.png$/i, '')
+  const meta = ISO_PHOTOS[name]
+  const url = PHOTO_URLS[`../assets/cars/sixt/${name}.webp`]
+  return meta && url ? { isoImage: url, ...meta } : null
+}
+
+// Photo settings for a car: built-in cars by id, live Sixt cars by their photo, then by model name.
 const BY_MODEL = [[/\b(e-)?208\b/i, 'compact']]
 export function isoFor(car) {
   if (ISO_CARS[car.id]) return ISO_CARS[car.id]
+  const photo = livePhoto(car.image)
+  if (photo) return photo
   const m = BY_MODEL.find(([re]) => re.test(car.name || ''))
   return m ? ISO_CARS[m[1]] : {}
 }
