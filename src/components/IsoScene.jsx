@@ -255,7 +255,10 @@ function Backdrop({ mode }) {
 // warning: replaces the built-in "no car fits" text.
 // option / options / onNext: which of the cars that fit is shown; onNext selects the next one.
 export default function IsoScene({ trip, resolved, children, allAboard = false, warning = null, option = 0, options = 1, onNext }) {
-  const { car } = resolved
+  const { car: given } = resolved
+  // A photo loaded from sixt.com that fails (offline, blocked) falls back to the dashed outline.
+  const [badPhoto, setBadPhoto] = useState('')
+  const car = given.isoImage && given.isoImage === badPhoto ? { ...given, isoImage: null } : given
   const pack = useMemo(() => {
     const p = packCar(trip, resolved)
     return allAboard ? { ...p, overflow: [] } : p
@@ -283,7 +286,9 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
   const place = trip.to ? CITIES[trip.to].name : null
 
   // Car spot: centred on the road, sized by category.
-  const carW = 236 * car.length // drawn a bit larger than the road grid so the car reads well
+  // drawn a bit larger than the road grid so the car reads well; isoScale enlarges photos
+  // that still have empty space around the car
+  const carW = 236 * car.length * (car.isoImage ? car.isoScale || 1 : 1)
   const carH = carW * (car.isoAspect || 0.55)
   let carX, carY, foot
   // Photo position: the tyres sit just inside the near edge of the road.
@@ -319,7 +324,7 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
   }
 
   const carShape = car.isoImage
-    ? <image href={car.isoImage} x={photoX} y={photoY} width={carW} height={carH} preserveAspectRatio="xMidYMax meet" />
+    ? <image href={car.isoImage} x={photoX} y={photoY} width={carW} height={carH} preserveAspectRatio="xMidYMax meet" onError={() => setBadPhoto(car.isoImage)} />
     : (
       <g>
         <path d={`M${foot.map((p) => p.join(' ')).join(' L')} Z`} fill="none" stroke={SOFT} strokeWidth={1.5} strokeDasharray="5 5" />

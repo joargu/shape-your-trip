@@ -26,12 +26,27 @@ function livePhoto(image) {
   return meta && url ? { isoImage: url, ...meta } : null
 }
 
-// Photo settings for a car: built-in cars by id, live Sixt cars by their photo, then by model name.
+// Any other live car: Sixt's angled photo straight from sixt.com (the side-view address without
+// /sideview/, 1050×600). These photos aren't cropped to the car, so they use typical values
+// measured on the bundled ones: the car fills about 73% of the width, the rear tyre touches the
+// ground at 18% / 81%. isoScale enlarges the photo so the car comes out the usual size.
+// No isoTop, so snow doesn't settle on these cars. If sixt.com doesn't load, IsoScene shows
+// the dashed outline.
+const SIXT_ANGLED = { isoAspect: 0.571, isoGround: [0.177, 0.81], isoScale: 1.366 }
+function sixtPhoto(image) {
+  if (!/\/sideview\/.*\.png$/i.test(image || '')) return null
+  const url = image.replace('/sideview/', '/').replace(/\/png\/\d+x\d+\//, '/png/1050x600/')
+  return { isoImage: url, ...SIXT_ANGLED }
+}
+
+// Photo settings for a car: built-in cars by id; live Sixt cars by their bundled photo, then by
+// model name, then the photo from sixt.com.
 const BY_MODEL = [[/\b(e-)?208\b/i, 'compact']]
 export function isoFor(car) {
   if (ISO_CARS[car.id]) return ISO_CARS[car.id]
   const photo = livePhoto(car.image)
   if (photo) return photo
   const m = BY_MODEL.find(([re]) => re.test(car.name || ''))
-  return m ? ISO_CARS[m[1]] : {}
+  if (m) return ISO_CARS[m[1]]
+  return sixtPhoto(car.image) || {}
 }
