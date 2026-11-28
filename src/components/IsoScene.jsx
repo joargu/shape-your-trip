@@ -1,0 +1,445 @@
+import { useMemo, useRef, useState, useEffect } from 'react'
+import { StickFigure } from './StickFigure.jsx'
+import { packCar } from './Scene.jsx'
+import { CITIES } from '../trip/catalog.js'
+import './IsoScene.css'
+
+// "Your trip" view, drawn like a doodle: light ink lines straight on the page, no
+// background, every line simply ending. Colour accents are few: a yellow sun and
+// white clouds, or in winter a white sun and blue clouds, plus the orange travellers. The road runs at an
+// isometric angle. The car itself is a real photo from Sixt (set `isoImage` on each
+// car in catalog.js); until then a dashed outline marks its spot.
+
+const W = 360
+const H = 300
+const CX = 180
+const CY = 168
+const COS = 0.866
+
+const INK = '#ece7df'
+const SOFT = '#8a847b'
+const BG = '#161513' // the page colour behind the drawing
+const CYAN = '#2fb8d6'
+const SUN = '#f2bf1a'
+const RED = '#d9483b'
+
+// u runs along the road (toward the front right), v across it (toward the viewer).
+const iso = (u, v) => [CX + (u - v) * COS, CY + (u + v) * 0.5]
+
+// The road sits in the same place in every scene, sloping gently down to the right.
+// slope matches the bottom line of the isometric car photos (tyres drop 24 px over 201 px).
+// carLift: how far the tyres sit above the near edge, so the car drives on the road.
+const ROAD = { x0: 40, x1: 330, y0: 150, slope: 0.119, half: 27, bottom: 9, carLift: 10 } // bottom: offset of the near edge
+// Where the beach umbrella stands: on the right, in front of the water.
+// Winter-only layout: mountains [x offset, y offset, size], back pines [x, y, size, gap], front pines [x, y, size].
+const WINTER = { mountains: [15, 0, 1], backPines: [294, 130, 0.9, 24], frontPines: [280, 235, 1.6] }
+
+// Hills-only layout (the default scene): each tree is [x, y, size].
+const HILLS = { trees: [[52, 97, 0.7], [318, 149, 1], [333, 224, 1.7]] }
+
+// Snowflakes sway with one shared speed (seconds one way), each starting at a different point,
+// and fall from top to bottom in FALL_SECONDS.
+const FLAKE_SECONDS = 2.6
+const FALL_SECONDS = 14
+// Snow appears at cloud height and is gone well before the bottom of the picture.
+const SNOW_TOP = 30
+const SNOW_BOTTOM = 250
+
+// Snowflakes placed by hand in the open spaces, so they don't cover other shapes.
+// Each is [x, y, size, turn, front]. Front flakes fall in front of the car (and are a bit bigger,
+// as if closer); the others fall behind it and stop at its roof line.
+const SNOWFLAKES = [
+  [18, 58, 4.5, 0.1], [100, 14, 3.5, 0.5], [160, 58, 5, 0.3, true], [245, 24, 4, 0.7], [342, 84, 3.5, 0.2],
+  [22, 132, 4, 0.6], [140, 192, 4, 0.4], [232, 212, 5, 0.55, true], [24, 206, 5, 0.35], [172, 234, 4.5, 0.8],
+  // extra columns so the falling snow covers the width evenly
+  [62, 150, 3.5, 0.45], [206, 108, 4, 0.15], [292, 168, 4.5, 0.75], [318, 268, 3.5, 0.5], [118, 96, 4.5, 0.65, true],
+].map(([x, y, r, turn, front = false]) => ({ x, y, r: front ? r * 1.25 : r, turn, front }))
+
+// Length of the car swap animation (drive out + drive in), in milliseconds. Keep in step with index.css.
+const SWAP_MS = 1300
+
+// Size of the stick figures in this view.
+const FIGURE_SCALE = 0.7
+// Fixed nudges [x, y] and turns per traveller, so the group doesn't stand in a perfect row.
+const SCATTER = [[0, 0], [1, 6], [4, -3], [2, 5], [5, 8], [1, -2], [4, 5], [0, 1]]
+const TURN = [0, 1, 0, -1, 1, 0, -1, 0]
+
+const BEACH_UMBRELLA = [232, 104]
+const roadY = (x, off = 0) => ROAD.y0 + (x - ROAD.x0) * ROAD.slope + off
+// Scales a drawing around its base point.
+const grow = (x, y, k) => `translate(${x} ${y}) scale(${k}) translate(${-x} ${-y})`
+const line = (a, b) => `M${a[0].toFixed(1)} ${a[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)}`
+
+function Cloud({ x, y, s = 1, color = INK }) {
+  return (
+    <path
+      transform={`translate(${x} ${y}) scale(${s})`}
+      d="M0 0 c-15 0 -15 -10 0 -10 c3 -11 20 -13 26 -4 c7 -9 22 -6 24 3 c13 0 13 11 0 11 z"
+      fill="none" stroke={color} strokeWidth={2 / s}
+    />
+  )
+}
+
+// All rays move the same distance at the same speed (one way takes RAY_SECONDS);
+// each starts at a different point so they don't move together.
+const RAY_SECONDS = 1.8
+const RAY_DRIFT = 1.8
+// Per ray: where in the loop it starts (seconds).
+const RAY_OFFSETS = [0.4, 1.9, 2.8, 0.9, 3.0, 1.3, 0.1, 2.3]
+
+function Sun({ x, y, color = SUN }) {
+  const rays = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4 + 0.3
+    // Each ray drifts in and out along its own direction (see .sun-ray in index.css).
+    // Same speed for all, but each starts at a different point so they don't move together.
+    const drift = RAY_DRIFT
+    const delay = RAY_OFFSETS[i]
+    return (
+      <path
+        key={i}
+        className={color === SUN ? 'sun-ray' : undefined} // only the yellow sun moves; white line drawings stay still
+        style={{ '--dx': `${(Math.cos(a) * drift).toFixed(2)}px`, '--dy': `${(Math.sin(a) * drift).toFixed(2)}px`, animationDuration: `${RAY_SECONDS}s`, animationDelay: `${-delay}s` }}
+        d={`M${x + Math.cos(a) * 20} ${y + Math.sin(a) * 20} L${x + Math.cos(a) * (i % 2 ? 27 : 31)} ${y + Math.sin(a) * (i % 2 ? 27 : 31)}`}
+      />
+    )
+  })
+  return (
+    <g stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="round">
+      <circle cx={x} cy={y} r={14} />
+      {rays}
+    </g>
+  )
+}
+
+// Filled with the page colour so lines behind the tree (like the road) don't show through.
+function Pine({ at, snow, scale = 1 }) {
+  const [x, y] = at
+  return (
+    <g transform={grow(x, y, scale)}>
+      <path d={`M${x} ${y - 34} L${x - 11} ${y - 8} L${x + 11} ${y - 8} Z`} fill={BG} />
+      <path d={`M${x} ${y - 8} L${x} ${y}`} />
+      {snow && <path d={`M${x - 5} ${y - 22} l3 3 l2 -3 l3 3 l2 -3`} />}
+    </g>
+  )
+}
+
+// The top is filled with the page colour so lines behind it don't show through.
+function RoundTree({ at, scale = 1 }) {
+  const [x, y] = at
+  return (
+    <g transform={grow(x, y, scale)}>
+      <path d={`M${x} ${y} L${x} ${y - 12}`} />
+      <circle cx={x} cy={y - 22} r={11} fill={BG} />
+    </g>
+  )
+}
+
+function Palm({ at, scale = 1 }) {
+  const [x, y] = at
+  const t = [x - 2, y - 36]
+  return (
+    <g transform={grow(x, y, scale)}>
+      <path d={`M${x} ${y} Q${x + 4} ${y - 18} ${t[0]} ${t[1]}`} />
+      <path d={`M${t[0]} ${t[1]} q-12 -2 -17 7 M${t[0]} ${t[1]} q13 -3 17 6 M${t[0]} ${t[1]} q-5 -10 -13 -10 M${t[0]} ${t[1]} q7 -10 15 -8`} />
+    </g>
+  )
+}
+
+
+// `cover` fills the canopy with the page colour so lines behind it are hidden.
+function Umbrella({ at, scale = 1, cover }) {
+  const [x, y] = at
+  return (
+    <g transform={grow(x, y, scale)}>
+      {cover && <path d={`M${x - 20} ${y - 34} Q${x - 4} ${y - 62} ${x + 26} ${y - 46} L${x + 26} ${y - 43} Q${x + 3} ${y - 36} ${x - 20} ${y - 33} Z`} fill={cover} stroke="none" />}
+      <path d={`M${x} ${y} L${x + 4} ${y - 42}`} />
+      <path d={`M${x - 20} ${y - 34} Q${x - 4} ${y - 62} ${x + 26} ${y - 46}`} />
+      <path d={`M${x - 20} ${y - 34} q7 3 12 -2 q7 2 11 -4 q8 2 12 -2 q6 1 11 -2`} />
+      <path d={`M${x + 4} ${y - 55} L${x - 8} ${y - 36} M${x + 4} ${y - 55} L${x + 14} ${y - 40}`} />
+    </g>
+  )
+}
+
+function Shell({ at }) {
+  const [x, y] = at
+  return <path d={`M${x - 5} ${y} q5 -8 10 0 z M${x - 2} ${y} l1 -4 M${x + 2} ${y} l-1 -4`} />
+}
+
+// A six-armed snowflake with a small V near the tip of each arm.
+function Flake({ x, y, r = 5, turn = 0, delay = 0, stop = H }) {
+  // Same falling speed for every flake: a shorter path takes less time.
+  const fallSecs = (FALL_SECONDS * (Math.min(stop, SNOW_BOTTOM) - SNOW_TOP)) / (SNOW_BOTTOM - SNOW_TOP)
+  let d = ''
+  for (let i = 0; i < 6; i++) {
+    const a = turn + (i * Math.PI) / 3
+    const ex = x + Math.cos(a) * r
+    const ey = y + Math.sin(a) * r
+    d += `M${x} ${y} L${ex.toFixed(1)} ${ey.toFixed(1)} `
+    // branch: from 60% along the arm, angled back by 40 degrees on each side
+    const bx = x + Math.cos(a) * r * 0.6
+    const by = y + Math.sin(a) * r * 0.6
+    for (const side of [-1, 1]) {
+      const b = a + side * 0.7
+      d += `M${bx.toFixed(1)} ${by.toFixed(1)} L${(bx + Math.cos(b) * r * 0.38).toFixed(1)} ${(by + Math.sin(b) * r * 0.38).toFixed(1)} `
+    }
+  }
+  // Wrapped in a group that drifts gently in place (see .flake in index.css).
+  return (
+    // Outer group falls slowly from the top of the picture to the bottom and starts over;
+    // the start point is set so the flake is at its hand-placed spot when the page loads.
+    // A flake whose path crosses the car stops (and fades) where it reaches the car's roof line,
+    // so it never seems to fall through the car. Speed stays the same for every flake.
+    <g
+      className="flake-fall"
+      style={{
+        '--from': `${SNOW_TOP - y}px`,
+        '--to': `${Math.min(stop, SNOW_BOTTOM) - y}px`,
+        animationDuration: `${fallSecs}s`,
+        animationDelay: `${-Math.min(1, Math.max(0, (y - SNOW_TOP) / (Math.min(stop, SNOW_BOTTOM) - SNOW_TOP))) * fallSecs}s`,
+      }}
+    >
+      <g className="flake" style={{ animationDelay: `${-delay}s` }}>
+        <path d={d} stroke={CYAN} strokeWidth={1} strokeLinecap="round" fill="none" />
+      </g>
+    </g>
+  )
+}
+
+// Sun and clouds sit in the same place in every scene; only their colours change.
+function Sky({ mode }) {
+  const winter = mode === 'winter'
+  return (
+    <g>
+      <Sun x={300} y={36} color={winter ? INK : SUN} />
+      <Cloud x={40} y={34} s={0.9} color={winter ? CYAN : INK} />
+      <Cloud x={176} y={24} s={0.7} color={winter ? CYAN : INK} />
+    </g>
+  )
+}
+
+function Backdrop({ mode }) {
+  if (mode === 'winter') {
+    return (
+      <g transform={`translate(${WINTER.mountains[0]} ${WINTER.mountains[1]}) ${grow(166, 112, WINTER.mountains[2])}`}>
+        {/* Smaller mountain on the left, partly behind the bigger one */}
+        <path d="M20 112 L78 62 L125 100" />
+        <path d="M64 74 l7 5 l7 -5 l7 6 l8 -6" />
+        <path d="M110 112 L196 44 L290 112" />
+        <path d="M176 60 l9 6 l8 -5 l8 6 l8 -5 l7 -2" />
+      </g>
+    )
+  }
+  if (mode === 'beach') {
+    return (
+      <g>
+        <path d="M36 72 H324" />
+        <path d="M52 81 h40 M130 79 h34 M190 82 h22 M300 80 h24" />
+        <path d="M30 94 q30 -6 60 0 t60 0 t60 0 t60 0 t60 0" />
+      </g>
+    )
+  }
+  if (mode === 'business') {
+    const windows = (x, y, cols, rows) => Array.from({ length: cols * rows }, (_, i) => `M${x + (i % cols) * 9} ${y + Math.floor(i / cols) * 11} h4`).join(' ')
+    return (
+      <g>
+        <path d="M30 112 V48 H66 V112 M74 112 V66 H100 V112 M206 112 V44 H238 V112 M246 112 V80 H286 V112 M294 112 V86 H318 V112" />
+        <path d={windows(38, 56, 3, 5) + windows(80, 74, 2, 3) + windows(214, 52, 3, 5) + windows(254, 88, 4, 2)} strokeWidth={1.6} />
+      </g>
+    )
+  }
+  return <path d="M30 104 Q80 86 140 102 T250 98 T330 102" />
+}
+
+export default function IsoScene({ trip, resolved }) {
+  const { car } = resolved
+  const pack = useMemo(() => packCar(trip, resolved), [trip, resolved])
+  const mode = trip.mode
+  // Where the travel party stands: in a loose group along the road.
+  const at = (u, v) => {
+    const x = 82 + (u + 46) * 1.75
+    return [x, roadY(x, ROAD.bottom) + 70 + (v - PV) * 0.8]
+  }
+
+  // Travel party: who fits stands in a row in front of the car, the rest waits apart.
+  const PV = 72
+  const people = trip.adults + trip.children.length
+  const left = pack.overflow.filter((o) => o.kind === 'adult' || o.kind === 'child').length
+  const bagsLeft = pack.overflow.filter((o) => o.kind !== 'adult' && o.kind !== 'child')
+  const party = []
+  let u = -46
+  const step = 14 // spacing between travellers
+  // Everyone with a seat (and the dog) is in the car, so only people without a seat stand outside.
+  const waitStart = u
+  for (let i = 0; i < left; i++) { party.push({ u, waiting: true }); u += step }
+  const bagSpots = bagsLeft.slice(0, 6).map((b, i) => ({ ...b, at: at(u + (i % 3) * 11, PV - 2 + Math.floor(i / 3) * 10) }))
+
+  const place = trip.to ? CITIES[trip.to].name : null
+
+  // Car spot: centred on the road, sized by category.
+  const carW = 236 * car.length // drawn a bit larger than the road grid so the car reads well
+  const carH = carW * (car.isoAspect || 0.55)
+  let carX, carY, foot
+  // Photo position: the tyres sit just inside the near edge of the road.
+  const ground = car.isoGround || [0.12, 0.8]
+  // Lined up with the road
+  carX = 189
+  carY = roadY(carX, -7)
+  {
+    const len = 64 * car.length
+    const d = [1 / Math.hypot(1, ROAD.slope), ROAD.slope / Math.hypot(1, ROAD.slope)]
+    const across = [-9, 17]
+    const pt = (sl, sa) => [carX + d[0] * len * sl + across[0] * sa, carY + d[1] * len * sl + across[1] * sa]
+    foot = [pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)]
+  }
+
+  const photoX = carX - carW / 2
+  const photoY = roadY(photoX + ground[0] * carW, ROAD.bottom) - 2 - ROAD.carLift - ground[1] * carH
+
+  const flakes = SNOWFLAKES
+
+  // Where a falling flake at screen x meets the top of the car (or the bottom of the picture).
+  const carStopY = (x) => {
+    const top = car.isoTop
+    if (!top || !car.isoImage) return H
+    const t = ((x - photoX) / carW) * (top.length - 1)
+    if (t < 0 || t > top.length - 1) return H
+    const i = Math.floor(t)
+    const a = top[i]
+    const b = top[Math.min(i + 1, top.length - 1)]
+    if (a == null && b == null) return H
+    const f = a == null ? b : b == null ? a : a + (b - a) * (t - i)
+    return photoY + f * carH + 3
+  }
+
+  const carShape = car.isoImage
+    ? <image href={car.isoImage} x={photoX} y={photoY} width={carW} height={carH} preserveAspectRatio="xMidYMax meet" />
+    : (
+      <g>
+        <path d={`M${foot.map((p) => p.join(' ')).join(' L')} Z`} fill="none" stroke={SOFT} strokeWidth={1.5} strokeDasharray="5 5" />
+        <text x={carX} y={carY + 4} textAnchor="middle" className="iso-note">car photo</text>
+      </g>
+    )
+
+  // Swiping through car options. Demo: three copies of the same photo.
+  const options = 3
+  const [option, setOption] = useState(0)
+  const [swap, setSwap] = useState(null)
+  const startX = useRef(null)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const nextCar = () => {
+    if (swap) return
+    setSwap(Date.now())
+    timer.current = setTimeout(() => { setOption((o) => (o + 1) % options); setSwap(null) }, SWAP_MS)
+  }
+  const onPointerDown = (e) => { startX.current = e.clientX }
+  const onPointerUp = (e) => {
+    if (startX.current == null) return
+    if (Math.abs(e.clientX - startX.current) > 40) nextCar()
+    startX.current = null
+  }
+
+  return (
+    <div className="iso" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { startX.current = null }}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Your trip${place ? ` to ${place}` : ''}: the car with ${people} ${people === 1 ? 'traveller' : 'travellers'}${left ? `, ${left} without a seat` : ''}`}>
+        <defs>
+          <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" />
+            <feDisplacementMap in="SourceGraphic" scale="2" />
+          </filter>
+        </defs>
+
+        <g filter="url(#pencil)" fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Sky mode={mode} />
+          <Backdrop mode={mode} />
+
+          {/* Road */}
+          <path d={line([ROAD.x0 + 10, roadY(ROAD.x0 + 10, -ROAD.half)], [ROAD.x1 + 18, roadY(ROAD.x1 + 18, -ROAD.half)])} />
+          <path d={line([ROAD.x0 - 26, roadY(ROAD.x0 - 26, ROAD.bottom)], [ROAD.x1 - 24, roadY(ROAD.x1 - 24, ROAD.bottom)])} />
+
+          {/* Scenery behind the road (the car drives in front of it) */}
+          {mode === 'winter' && (() => {
+            const [bx, by, bs, gap] = WINTER.backPines
+            return <g><Pine at={[bx, by]} scale={bs} snow /><Pine at={[bx + gap * bs, by + 4]} scale={bs} snow /></g>
+          })()}
+          {mode === 'beach' && <Umbrella at={BEACH_UMBRELLA} scale={1.15} cover={BG} />}
+          {!mode && <g>{HILLS.trees.slice(0, 2).map(([x, y, k], i) => <RoundTree key={i} at={[x, y]} scale={k} />)}</g>}
+        </g>
+
+        {/* Snow falls behind the car, travellers and front trees, so it never covers them */}
+        {mode === 'winter' && flakes
+          .filter((f) => !f.front)
+          .map((f, i) => <Flake key={i} {...f} stop={carStopY(f.x)} delay={(f.x * 0.037 + f.y * 0.021) % FLAKE_SECONDS} />)}
+        {/* The car. While swapping, the old one drives off to the right and the next one drives in from the left. */}
+        {swap
+          ? (
+            <g key={swap}>
+              <g className="car-drive car-out">{carShape}</g>
+              <g className="car-drive car-in">{carShape}</g>
+            </g>
+          )
+          : <g>{carShape}</g>}
+
+        {/* A few flakes fall in front of the car, all the way down */}
+        {mode === 'winter' && flakes
+          .filter((f) => f.front)
+          .map((f, i) => <Flake key={`front${i}`} {...f} delay={(f.x * 0.037 + f.y * 0.021) % FLAKE_SECONDS} />)}
+
+        {/* Scenery in front of the road: always drawn over the car, also while it drives in and out */}
+        <g filter="url(#pencil)" fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          {mode === 'winter' && (() => {
+            const [fx, fy, fs] = WINTER.frontPines
+            return <g><Pine at={[fx, fy]} scale={fs} snow /><Pine at={[fx + 22 * fs, fy + 6]} scale={fs} snow /></g>
+          })()}
+          {mode === 'beach' && <g><Palm at={[314, 237]} scale={1.6} /><Shell at={[36, 194]} /><Shell at={[44, 226]} /></g>}
+          {(mode === 'business' || !mode) && (() => { const [x, y, k] = HILLS.trees[2]; return <RoundTree at={[x, y]} scale={k} /> })()}
+
+          {/* Bags that don't fit */}
+          {bagSpots.map((b, i) => {
+            const [x, y] = b.at
+            const h = b.kind === 'large' ? 12 : 8
+            return <path key={i} stroke={RED} d={`M${x - 6} ${y} h12 v-${h} h-12 z M${x - 2} ${y - h} v-3 h4 v3`} />
+          })}
+        </g>
+
+        {/* Travel party, in front of the car */}
+        {party.map((p, i) => {
+          // A loose group, not a line-up: small fixed nudges per person, some turned slightly.
+          const [bx, by] = at(p.u, PV)
+          const [jx, jy] = SCATTER[i % SCATTER.length]
+          const x = bx + jx
+          const y = by + jy
+          if (p.dog) {
+            return (
+              <g key={i} fill="none" stroke={INK} strokeWidth={1.8} strokeLinecap="round">
+                <ellipse cx={x} cy={y - 6} rx={7} ry={4.5} />
+                <circle cx={x + 7} cy={y - 11} r={3.5} />
+                <path d={`M${x - 4} ${y - 2} v3 M${x + 3} ${y - 2} v3 M${x - 7} ${y - 7} q-4 -2 -4 -6`} />
+              </g>
+            )
+          }
+          return <StickFigure key={i} x={x} y={y} scale={FIGURE_SCALE} facing={p.waiting ? -1 : TURN[i % TURN.length]} mood={p.waiting ? 'waiting' : 'happy'} waiting={p.waiting} delay={i * 1.7} />
+        })}
+
+      </svg>
+      {/* Only happens when even the largest car can't take everyone, since the smallest car that
+          fits is always picked automatically. The assistant follows up in the chat. */}
+      {resolved.noCarFits && pack.overflow.length > 0 && (
+        <p className="iso-warning" role="status">
+          <span className="iso-warning-icon" aria-hidden="true">!</span>
+          <span>
+            {left > 0
+              ? `No car fits ${people} people. Our largest car seats ${car.seats}.`
+              : 'No car fits all of this luggage, even our largest one with a roof box.'}
+            {left > 0 && bagsLeft.length > 0 && ' The luggage doesn\'t all fit either.'}
+          </span>
+        </p>
+      )}
+      <div className="iso-swap">
+        <span className="iso-count">Option {option + 1} of {options}</span>
+        <span className="iso-hint">Swipe for another car</span>
+        <button type="button" className="iso-next" onClick={nextCar} disabled={!!swap}>Next car →</button>
+      </div>
+    </div>
+  )
+}

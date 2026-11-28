@@ -235,3 +235,28 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
     </div>
   )
 }
+
+// Who sits where, what goes in the trunk and roof box, and what is left over.
+// Used by the "Your trip" drawing (IsoScene) to show who and what doesn't fit.
+export function packCar(trip, resolved) {
+  const { car, roofBox, fit } = resolved
+  const bodyW = 600 * car.length
+  const { seats, cabinStart, cabinEnd } = layoutSeats(car, 0, bodyW)
+  const people = placePeople(trip, seats)
+  const items = []
+  if (trip.dog) items.push({ kind: 'dog', size: 2 })
+  for (let i = 0; i < trip.luggage.large; i++) items.push({ kind: 'large', size: 2 })
+  for (let i = 0; i < trip.luggage.carry; i++) items.push({ kind: 'carry', size: 1 })
+  const skisInside = trip.skis > 0 && !roofBox && fit.skisInside
+  if (skisInside) for (let i = 0; i < trip.skis; i++) items.push({ kind: 'skis', size: 1 })
+  const trunk = packGrid(car.trunk, items)
+  let roof = { placed: [], rest: trunk.rest, cols: 2 }
+  if (roofBox) roof = packGrid(roofSlots(trip), trunk.rest)
+  const skisOutside = trip.skis > 0 && !roofBox && !skisInside
+  const overflow = [
+    ...people.overflow.map((p) => ({ kind: p.kind, idx: p.idx })),
+    ...roof.rest.map((b) => ({ kind: b.kind })),
+    ...(skisOutside ? Array.from({ length: trip.skis }, () => ({ kind: 'skis' })) : []),
+  ]
+  return { bodyW, seats, cabinStart, cabinEnd, people, trunk, roof, overflow }
+}

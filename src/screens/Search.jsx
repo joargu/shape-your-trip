@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import Scene from '../components/Scene.jsx'
 import { PackingTray } from '../components/Controls.jsx'
+import TripView from '../components/TripView.jsx'
 import { Spark, Info } from '../components/Icons.jsx'
 import { getOffers, offerArgs, perDay } from '../api/sixt.js'
 import { constraints, toFilters, needs, GROUP_LABEL } from '../search/offers.js'
@@ -208,6 +209,8 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
         </div>
         </div>
       </div>
+
+      <TripView trip={trip} resolved={resolved} />
 
       <details className="api"><summary>{t('Show the GetOffers call this search makes')}</summary>
         <pre>{apiArgs ? `GetOffers ${JSON.stringify(apiArgs, null, 2)}${clientSide.length ? `\n\n${t('// Done in the app after the call (GetOffers has no option for it):')}\n// ${clientSide.join(', ')}` : ''}` : t('Waiting for the branch to be resolved (SuggestLocations, then SelectLocation).')}</pre>

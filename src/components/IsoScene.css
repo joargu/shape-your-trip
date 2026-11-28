@@ -1,0 +1,72 @@
+.iso { touch-action: pan-y; user-select: none; }
+.iso svg { display: block; width: 100%; height: auto; overflow: hidden; }
+/* Car swap: moves along the road (it drops 0.119 for every unit it moves right). */
+.iso .car-drive { transform-box: view-box; }
+/* Waiting people: the front toe taps, and every few seconds they raise an arm to check the time,
+   tilting the head down to look at the watch. One 7 s loop; taps pause while they look. */
+.iso .waiting .tap-toe, .iso .waiting .head-look { transform-box: fill-box; }
+.iso .waiting .tap-toe { animation: tap-toe 7s linear infinite; }
+.iso .waiting .arm-rest { animation: arm-rest 7s ease-in-out infinite; }
+.iso .waiting .arm-watch { opacity: 0; animation: arm-watch 7s ease-in-out infinite; }
+.iso .waiting .head-look { animation: head-look 7s ease-in-out infinite; }
+@keyframes tap-toe {
+  0%, 4%, 10%, 16%, 22%, 28%, 34%, 40%, 46%, 52%, 100% { transform: rotate(0deg); }
+  2%, 7%, 13%, 19%, 25%, 31%, 37%, 43%, 49% { transform: rotate(var(--tap, 24deg)); }
+}
+@keyframes arm-rest { 0%, 56%, 92%, 100% { opacity: 1; } 58%, 90% { opacity: 0; } }
+@keyframes arm-watch { 0%, 56%, 92%, 100% { opacity: 0; } 58%, 90% { opacity: 1; } }
+@keyframes head-look { 0%, 56%, 92%, 100% { transform: rotate(0deg) translateY(0); } 62%, 86% { transform: rotate(-16deg) translate(-1.5px, 3px); } }
+/* Snow falls slowly: fades in at the top, fades out at the bottom, then starts over. */
+.iso .flake-fall { animation: flake-fall 18s linear infinite; }
+@keyframes flake-fall {
+  0% { transform: translateY(var(--from)); opacity: 0; }
+  10% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateY(var(--to)); opacity: 0; }
+}
+/* Idle: snowflakes float in place, swaying sideways, dipping a little and turning slowly. */
+.iso .flake { transform-box: fill-box; transform-origin: center; animation: flake 2.6s ease-in-out infinite alternate; }
+@keyframes flake {
+  from { transform: translate(-3px, -2.5px) rotate(-28deg); }
+  to { transform: translate(3px, 2.5px) rotate(28deg); }
+}
+/* Idle: sun rays drift in and out along their own line. --dx/--dy are set per ray. */
+.iso .sun-ray { animation: sun-ray 3s ease-in-out infinite alternate; }
+/* Smooth, even in and out along the ray's own line. */
+@keyframes sun-ray {
+  from { transform: translate(calc(var(--dx) * -1), calc(var(--dy) * -1)); }
+  to { transform: translate(var(--dx), var(--dy)); }
+}
+
+.iso .car-out { animation: car-out 0.6s cubic-bezier(0.55, 0, 0.9, 0.45) forwards; }
+.iso .car-in { animation: car-in 0.8s cubic-bezier(0.15, 0.75, 0.3, 1) 0.5s both; }
+@keyframes car-out { from { transform: translate(0, 0); } to { transform: translate(340px, 40.5px); } }
+@keyframes car-in { from { transform: translate(-340px, -40.5px); } to { transform: translate(0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .iso .sun-ray, .iso .flake, .iso .flake-fall, .iso .waiting .tap-toe, .iso .waiting .arm-rest, .iso .waiting .head-look { animation: none; }
+  .iso .waiting .arm-watch { animation: none; opacity: 0; }
+  .iso .car-out { animation: car-fade-out 0.3s forwards; }
+  .iso .car-in { animation: car-fade-in 0.3s 0.3s both; }
+}
+@keyframes car-fade-out { to { opacity: 0; } }
+@keyframes car-fade-in { from { opacity: 0; } }
+.iso-warning {
+  display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 0; padding: 10px 12px;
+  border-radius: 12px; background: rgba(255, 90, 90, 0.1); border: 1px solid rgba(255, 90, 90, 0.35);
+  color: var(--fg); font-size: 13.5px; line-height: 1.4;
+}
+.iso-warning-icon {
+  flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--bad); color: #fff;
+  display: grid; place-items: center; font-weight: 800; font-size: 13px; line-height: 1;
+}
+.iso-swap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.iso-count { font-variant-numeric: tabular-nums; color: var(--fg); font-weight: 600; }
+.iso-hint { flex: 1; }
+.iso-next { border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; padding: 6px 14px; font-weight: 600; }
+.iso-next:hover:not(:disabled) { border-color: var(--accent); }
+.iso .iso-place { font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: 0.04em; fill: #24211d; }
+.iso .iso-note { font-family: var(--body); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; fill: #8a847b; }
+.iso .iso-note.bad { fill: #d9483b; }
+/* The "Your trip" panel (TripView.jsx), placed on the Search screen for now. */
+.trip-view { margin-top: 18px; }
+.trip-view .iso { max-width: 760px; width: 100%; margin: 0 auto; }
