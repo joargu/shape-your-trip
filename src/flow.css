@@ -194,10 +194,16 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 
 /* Booking overview in the summary */
 .overview { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.overview ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.overview .ocat { margin-top: 14px; }
+.overview .ohead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.overview .ohead .sum { font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--fg); font-variant-numeric: tabular-nums; }
+.overview .otx { flex: 1; min-width: 0; }
+.overview .op { font-variant-numeric: tabular-nums; font-weight: 500; font-size: 13px; white-space: nowrap; color: var(--muted); opacity: 0.85; }
+.overview ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
 .overview li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.35; }
 .overview .mk { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; margin-top: 1px; }
 .overview .std .mk { background: var(--good-soft); color: var(--good); }
 .overview .pick { color: var(--fg); font-weight: 600; }
 .overview .pick .mk { background: var(--accent-soft); color: var(--accent); }
+.overview small:empty { display: none; }
 .overview small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }

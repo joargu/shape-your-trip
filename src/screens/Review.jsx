@@ -31,9 +31,12 @@ function groupExtras(addons) {
   const out = EXTRA_GROUPS.map((g) => {
     const items = addons.filter((a) => (g.codes.includes(a.charge_code) || (g.test && g.test(a))) && left.has(a.charge_code))
     items.forEach((a) => left.delete(a.charge_code))
+    // fixed order: as listed in the group, else the order Sixt first sent them in (never the order of the latest response)
+    const rank = (a) => (g.codes.includes(a.charge_code) ? g.codes.indexOf(a.charge_code) : 100 + (a.ord ?? 0))
+    items.sort((x, y) => rank(x) - rank(y))
     return { ...g, items }
   })
-  const more = addons.filter((a) => left.has(a.charge_code))
+  const more = addons.filter((a) => left.has(a.charge_code)).sort((x, y) => (x.ord ?? 0) - (y.ord ?? 0))
   if (more.length) out.push({ id: 'more', title: 'More', items: more })
   return out.filter((g) => g.items.length)
 }
@@ -76,33 +79,73 @@ function Opt({ type, name, checked, onChange, title, desc, price, tag, disabled 
   )
 }
 
-// "Your booking overview": what is always included, then what was chosen on this page.
-function Overview({ mile, prot, protId, extras, info }) {
+// "Your booking overview": what is always included, then what was chosen, by category with prices.
+function Overview({ mile, prot, protId, addons, info, days }) {
   const std = [t('Liability insurance'), t('24/7 roadside assistance'), t('Winter-ready tyres')]
   const extra = mile?.extra_mileage_cost ? parsePriceLabel(mile.extra_mileage_cost).amount : null
   const km = !mile ? null : extra != null
     ? t('{km} included, then {price} for each additional km', { km: mile.title, price: eur(extra) })
     : [mile.title, mile.description].filter(Boolean).join(' · ')
-  const flex = extras.find((a) => /flex|cancel|kündig|storn/i.test(info[a.charge_code]?.title || a.title || a.name || ''))
-  const chosen = []
+  const picked = addons.filter((a) => qtyOf(a) > 0).map((a) => ({ ...a, ord: info[a.charge_code]?.ord, is_protection: a.is_protection || info[a.charge_code]?.is_protection }))
+  const signed = (v) => `${v < 0 ? '−' : '+'}${eur(Math.abs(v))}`
+  const nameOf = (a) => info[a.charge_code]?.title || a.title || a.name
+  const flex = picked.find((a) => /flex|cancel|kündig|storn/i.test(nameOf(a)))
+
+  // price of one chosen thing for the whole rental
+  const priced = (text, unit, per, qty = 1, sub = '') => {
+    const total = unit * qty * (per === 'day' ? days : 1)
+    return { text: `${qty > 1 ? `${qty}× ` : ''}${text}`, sub, unit, total, per }
+  }
+  const cats = []
+  // A mileage plan that costs extra (e.g. unlimited km) is a paid choice, not a standard line.
+  const milePrice = mile?.price_label ? parsePriceLabel(mile.price_label) : null
+  const milePaid = !!milePrice && /\d/.test(mile.price_label) && milePrice.amount !== 0
+  if (milePaid) {
+    const neg = /^\s*-/.test(mile.price_label)
+    cats.push({ id: 'mile', title: 'Mileage', items: [priced(mile.title, (neg ? -1 : 1) * milePrice.amount, milePrice.per, 1, mile.description || '')] })
+  }
   if (prot && protId !== NO_PROTECTION) {
-    chosen.push({ k: 'prot', text: prot.name, sub: [...(prot.features || []), prot.deductible_text].filter(Boolean).join(' · ') })
+    const it = priced(prot.name, prot.price || 0, 'day', 1, '')
+    it.sub = [...(prot.features || []), prot.deductible_text].filter(Boolean).join(' · ')
+    cats.push({ id: 'prot', title: 'Protection', items: [it] })
   }
-  for (const a of extras) {
-    const title = info[a.charge_code]?.title || a.title || a.name
-    chosen.push({ k: a.charge_code, text: `${qtyOf(a) > 1 ? `${qtyOf(a)}× ` : ''}${title}` })
+  for (const g of groupExtras(picked)) {
+    cats.push({
+      id: g.id, title: g.title,
+      items: g.items.map((a) => {
+        // the live label of a selected extra is the price actually charged; fall back to the first-seen one
+        const pr = parsePriceLabel(a.price_label || info[a.charge_code]?.price_label)
+        return priced(nameOf(a), pr.amount, pr.per, qtyOf(a))
+      }),
+    })
   }
+  const sum = (items) => items.reduce((x, i) => x + i.total, 0)
+
   return (
     <div className="overview">
       <h3>{t('Your booking overview')}</h3>
-      <ul>
-        {std.map((x) => <li key={x} className="std"><span className="mk">✓</span>{x}</li>)}
-        {km && <li className="std"><span className="mk">✓</span>{km}</li>}
-        {!flex && <li className="std"><span className="mk">✓</span>{t('Booking option: Our best price – free cancellation and rebooking within 24 hours.')}</li>}
-        {chosen.map((c) => (
-          <li key={c.k} className="pick"><span className="mk">+</span><span>{c.text}{c.sub && <small>{c.sub}</small>}</span></li>
-        ))}
-      </ul>
+      <section className="ocat">
+        <div className="ohead"><span>{t('Included')}</span><span className="sum">{eur(0)}</span></div>
+        <ul>
+          {std.map((x) => <li key={x} className="std"><span className="mk">✓</span><span>{x}</span></li>)}
+          {km && !milePaid && <li className="std"><span className="mk">✓</span><span>{km}</span></li>}
+          {!flex && <li className="std"><span className="mk">✓</span><span>{t('Booking option: Our best price – free cancellation and rebooking within 24 hours.')}</span></li>}
+        </ul>
+      </section>
+      {cats.map((c) => (
+        <section key={c.id} className="ocat">
+          <div className="ohead"><span>{t(c.title)}</span><span className="sum">{signed(sum(c.items))}</span></div>
+          <ul>
+            {c.items.map((i, k) => (
+              <li key={k} className="pick">
+                <span className="mk">+</span>
+                <span className="otx">{i.text}<small>{i.sub}</small></span>
+                <span className="op">{i.total ? signed(i.total) : t('Included')}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }
@@ -167,7 +210,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
   const say = (msg) => { setToast(msg); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 5200) }
   const days = Math.max(1, Math.round((parseIso(search.to) - parseIso(search.from)) / 864e5))
 
-  const remember = (list) => { for (const a of list || []) { const i = info.current[a.charge_code] ||= {}; i.title ||= a.title || a.name; i.description ||= a.description; i.price_label ||= a.price_label; i.max_quantity ||= a.max_quantity; i.is_protection ||= a.is_protection } }
+  const remember = (list) => { for (const a of list || []) { const i = info.current[a.charge_code] ||= { ord: Object.keys(info.current).length }; i.title ||= a.title || a.name; i.description ||= a.description; i.price_label ||= a.price_label; i.max_quantity ||= a.max_quantity; i.is_protection ||= a.is_protection } }
   const apply = (r) => { remember(r.addons); setSt((s) => ({
     ...s,
     mileage: r.mileage_plans ?? s.mileage, packages: r.packages ?? s.packages, addons: r.addons ?? s.addons,
@@ -402,7 +445,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
         </div>
 
         <aside className="panel aside">
-          {!loading && <Overview mile={mile} prot={prot} protId={protId} extras={extras} info={info.current} />}
+          {!loading && <Overview mile={mile} prot={prot} protId={protId} addons={st.addons} info={info.current} days={days} />}
           <h3>{t('Price breakdown')}</h3>
           <div className={`lines ${st.busy ? 'stale' : ''}`}>
             {loading && <div className="muted"><span>{t('Creating your booking…')}</span></div>}

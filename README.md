@@ -1,3 +1,11 @@
+
+
+# Improvements
+
+- cleaner view of cars
+- regex automatic search
+- group together booking extras
+
 # Tailor Your Trip (concept prototype)
 
 A trip-first car rental booking page: describe the trip in the chat, and the car,
