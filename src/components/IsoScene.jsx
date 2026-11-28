@@ -355,7 +355,9 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
     <div className="iso" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { startX.current = null }}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${place ? t('Your trip to {place}', { place }) : t('Your trip')}: ${plural(people, 'the car with 1 traveller', 'the car with {n} travellers')}${left ? t(', {n} without a seat', { n: left }) : ''}`}>
         <defs>
-          <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+          {/* sRGB: in the default linearRGB the noise is gamma-converted before it moves the
+              lines, which turns the smooth wobble into visible steps along every line. */}
+          <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
             <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" />
             <feDisplacementMap in="SourceGraphic" scale="2" />
           </filter>
