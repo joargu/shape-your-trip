@@ -253,7 +253,8 @@ function Backdrop({ mode }) {
 
 // allAboard: a bigger car exists (e.g. a live Sixt offer), so nobody waits beside the car.
 // warning: replaces the built-in "no car fits" text.
-export default function IsoScene({ trip, resolved, children, allAboard = false, warning = null }) {
+// option / options / onNext: which of the cars that fit is shown; onNext selects the next one.
+export default function IsoScene({ trip, resolved, children, allAboard = false, warning = null, option = 0, options = 1, onNext }) {
   const { car } = resolved
   const pack = useMemo(() => {
     const p = packCar(trip, resolved)
@@ -326,17 +327,17 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
       </g>
     )
 
-  // Swiping through car options. Demo: three copies of the same photo.
-  const options = 3
-  const [option, setOption] = useState(0)
+  // Swiping through the cars that fit. The car on screen drives off (kept as it looked) while
+  // onNext selects the next one, which drives in.
   const [swap, setSwap] = useState(null)
   const startX = useRef(null)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
   const nextCar = () => {
-    if (swap) return
-    setSwap(Date.now())
-    timer.current = setTimeout(() => { setOption((o) => (o + 1) % options); setSwap(null) }, SWAP_MS)
+    if (swap || options < 2 || !onNext) return
+    setSwap({ id: Date.now(), out: carShape })
+    onNext()
+    timer.current = setTimeout(() => setSwap(null), SWAP_MS)
   }
   const onPointerDown = (e) => { startX.current = e.clientX }
   const onPointerUp = (e) => {
@@ -379,8 +380,8 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
         {/* The car. While swapping, the old one drives off to the right and the next one drives in from the left. */}
         {swap
           ? (
-            <g key={swap}>
-              <g className="car-drive car-out">{carShape}</g>
+            <g key={swap.id}>
+              <g className="car-drive car-out">{swap.out}</g>
               <g className="car-drive car-in">{carShape}</g>
             </g>
           )
@@ -443,11 +444,13 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
       )}
       {/* Follow-up under the warning, e.g. undo or help planning separate bookings (NoFitHelp) */}
       {resolved.noCarFits && children}
-      <div className="iso-swap">
-        <span className="iso-count">{t('Option {n} of {total}', { n: option + 1, total: options })}</span>
-        <span className="iso-hint">{t('Swipe for another car')}</span>
-        <button type="button" className="iso-next" onClick={nextCar} disabled={!!swap}>{t('Next car')} →</button>
-      </div>
+      {options > 1 && (
+        <div className="iso-swap">
+          <span className="iso-count">{t('Option {n} of {total}', { n: option + 1, total: options })}</span>
+          <span className="iso-hint">{t('Swipe for another car')}</span>
+          <button type="button" className="iso-next" onClick={nextCar} disabled={!!swap || options < 2 || !onNext}>{t('Next car')} →</button>
+        </div>
+      )}
     </div>
   )
 }

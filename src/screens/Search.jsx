@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import Scene from '../components/Scene.jsx'
 import { PackingTray } from '../components/Controls.jsx'
 import TripView from '../components/TripView.jsx'
+import { useLiveCar } from '../trip/liveCar.js'
 import { Spark, Info } from '../components/Icons.jsx'
 import { getOffers, offerArgs, perDay } from '../api/sixt.js'
 import { constraints, toFilters, needs, GROUP_LABEL } from '../search/offers.js'
@@ -129,6 +130,10 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
   }
   const off = (k, v = false) => () => setWant((w) => ({ ...w, [k]: v }))
 
+  // The car shown here is the selected live Sixt offer (see trip/liveCar.js); the built-in list is the fallback.
+  const live = useLiveCar(loc, search, trip, want, resolved)
+  const shown = live.resolved
+
   const cs = constraints(trip, want)
   const apiArgs = loc ? offerArgs({ loc, from: search.from, to: search.to, time: search.time, filters: toFilters(cs, want.cheapest) }) : null
   const clientSide = cs.filter((c) => c.client).map((c) => c.label)
@@ -175,11 +180,11 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
           <div className="stage-head">
             <div>
               <div className="eyebrow">{t('Your car, seen from above')}</div>
-              <div className="stage-title">{resolved.roofBox ? t('{car} + roof box', { car: t(resolved.car.name) }) : t(resolved.car.name)}</div>
+              <div className="stage-title">{shown.roofBox ? t('{car} + roof box', { car: t(shown.car.name) }) : t(shown.car.name)}</div>
             </div>
-            <div className={`fit-pill ${resolved.fit.ok ? 'ok' : 'bad'}`}>{resolved.fit.ok ? t('Everything fits') : resolved.fit.problems[0]}</div>
+            <div className={`fit-pill ${shown.fit.ok ? 'ok' : 'bad'}`}>{shown.fit.ok ? t('Everything fits') : shown.fit.problems[0]}</div>
           </div>
-          <Scene trip={trip} resolved={resolved} onAdd={onAdd} onRemove={onRemove} />
+          <Scene trip={trip} resolved={shown} onAdd={onAdd} onRemove={onRemove} />
           <p className="hint">{t('Drag items into the car or use + and −. Click anything in the car to take it out.')}</p>
         </div>
 
@@ -210,10 +215,7 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
         </div>
       </div>
 
-      <TripView
-        trip={trip} resolved={resolved} days={dayCount(search.from, search.to)} onEdit={edit}
-        offerBase={loc ? { loc, from: search.from, to: search.to, time: search.time } : null}
-      />
+      <TripView trip={trip} live={live} days={dayCount(search.from, search.to)} onEdit={edit} />
 
       <details className="api"><summary>{t('Show the GetOffers call this search makes')}</summary>
         <pre>{apiArgs ? `GetOffers ${JSON.stringify(apiArgs, null, 2)}${clientSide.length ? `\n\n${t('// Done in the app after the call (GetOffers has no option for it):')}\n// ${clientSide.join(', ')}` : ''}` : t('Waiting for the branch to be resolved (SuggestLocations, then SelectLocation).')}</pre>

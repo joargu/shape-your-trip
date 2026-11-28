@@ -17,18 +17,23 @@ const MIRROR_X = 332 // screen x = MIRROR_X - lengthwise y (driver ends up on th
 const BODY_Y = 92
 const BODY_H = 176
 
+const SEAT_ROWS = { 2: [2], 3: [2, 2], 4: [2, 2], 5: [2, 3], 6: [2, 2, 2], 7: [2, 2, 3], 8: [2, 3, 3], 9: [3, 3, 3] }
+
 function layoutSeats(car, x0, bodyW) {
   const hood = 104
   const rowW = 94
-  const rows = car.seats > 5 ? 3 : 2
+  // Seats per row, front row first. Live Sixt cars run from 2-seaters to 9-seat vans.
+  const perRow = SEAT_ROWS[Math.min(9, Math.max(2, car.seats || 5))]
+  const rows = perRow.length
   const cabinEnd = x0 + bodyW - hood
   const cabinStart = cabinEnd - rows * rowW
   const seats = []
-  for (let r = 0; r < rows; r++) {
+  perRow.forEach((n, r) => {
     const cx = cabinEnd - rowW * (r + 0.5)
-    const lanes = r === 0 ? [0.27, 0.73] : (rows === 3 && r === 1 ? [0.27, 0.73] : [0.2, 0.8, 0.5])
-    lanes.forEach((ly) => seats.push({ x: cx, y: BODY_Y + BODY_H * ly, front: r === 0, driver: r === 0 && ly === 0.27 }))
-  }
+    // Two seats sit apart; in a row of three the middle seat is filled last. The first lane up front is the driver's.
+    const lanes = n === 2 ? [0.27, 0.73] : [0.2, 0.8, 0.5]
+    lanes.forEach((ly, i) => seats.push({ x: cx, y: BODY_Y + BODY_H * ly, front: r === 0, driver: r === 0 && i === 0 }))
+  })
   return { seats, cabinStart, cabinEnd }
 }
 

@@ -13,3 +13,11 @@ export const ISO_CARS = {
     isoTop: [null, 0.71, 0.29, 0.21, 0.14, 0.12, 0.11, 0.1, 0.1, 0.1, 0.11, 0.11, 0.13, 0.17, 0.23, 0.3, 0.33, 0.35, 0.37, 0.43, null],
   },
 }
+
+// Photo settings for a car: built-in cars by id, live Sixt cars by model name.
+const BY_MODEL = [[/\b(e-)?208\b/i, 'compact']]
+export function isoFor(car) {
+  if (ISO_CARS[car.id]) return ISO_CARS[car.id]
+  const m = BY_MODEL.find(([re]) => re.test(car.name || ''))
+  return m ? ISO_CARS[m[1]] : {}
+}

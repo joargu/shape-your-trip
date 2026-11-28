@@ -48,10 +48,3 @@ export async function liveSplit(base, need, signal, fetchOffers = getOffers) {
   }
 }
 
-// Is there one Sixt car here for the whole group? Returns { fits: offer } or { seatsShort }.
-export async function liveCheck(base, need, signal, fetchOffers = getOffers) {
-  const car = await cheapestFor(base, need, signal, fetchOffers)
-  if (car) return { fits: car }
-  const seatsOnly = need.bags > 0 ? await cheapestFor(base, { pax: need.pax, bags: 0 }, signal, fetchOffers) : null
-  return { fits: null, seatsShort: !seatsOnly }
-}
