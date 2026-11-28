@@ -25,7 +25,7 @@ function why(o, list, n) {
   return t('Best value for space: {bags} bags for {price} a day.', { bags: o.bags_count, price: fmt(perDay(o)) })
 }
 
-export default function Cars({ search, trip, want, setWant, onPick, onEdit }) {
+export default function Cars({ notice, onDismiss, search, trip, want, setWant, onPick, onEdit }) {
   const [state, setState] = useState({ status: 'loading', result: null, error: '' })
   const [more, setMore] = useState(false)
   const baseRef = useRef(null)
@@ -80,6 +80,8 @@ export default function Cars({ search, trip, want, setWant, onPick, onEdit }) {
         </div>
         <button type="button" className="btn ghost" onClick={onEdit}>{t('Edit search')}</button>
       </div>
+
+      {notice && <div className="relaxed expired" role="alert"><Info /><div>{notice}</div><button type="button" className="link" onClick={onDismiss}>{t('Dismiss')}</button></div>}
 
       <div className="chips" role="group" aria-label={t('Quick filters')}>
         {CHIPS.map(([k, label, on, flip]) => (

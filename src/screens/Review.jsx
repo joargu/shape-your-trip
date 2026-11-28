@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import CarImage from '../components/CarImage.jsx'
 import { Chevron } from '../components/Icons.jsx'
 import {
-  money, parsePriceLabel, resolveLocation, createBooking, loadOptions, getSummary,
+  money, parsePriceLabel, createBooking, loadOptions, getSummary,
   setMileage, setProtection, setAddon, setDriver, confirmBooking, isExpiry,
 } from '../api/sixt.js'
-import { findOffers, loadMore } from '../search/offers.js'
 import { parseIso } from '../search/parse.js'
 import { t, plural, useLang, eur, niceDate } from '../i18n.js'
 
@@ -190,7 +189,7 @@ function Extra({ a, info, qty, busy, suggested, onQty }) {
   )
 }
 
-export default function Review({ offer, search, trip, want, onBack, onDone }) {
+export default function Review({ offer, search, trip, want, onBack, onDone, onExpired }) {
   const lang = useLang()
   const langRef = useRef(lang)
   const [cur, setCur] = useState(offer)
@@ -219,55 +218,21 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
     total: money(r.total_price) ?? s.total,
   })) }
 
-  async function start(o, reapply = false) {
+  async function start(o) {
     const b = await createBooking(o)
     idRef.current = b.booking_id
     holdEnd.current = Date.now() + 59 * 60e3
     const opts = await loadOptions(b.booking_id)
     remember(opts.addons)
-    let next = { ...opts, total: money(b.total_price) }
-    if (reapply) {
-      // Put back what the person had chosen, so an expired offer doesn't cost them their work.
-      const c = choices.current
-      const id = b.booking_id
-      // Plan numbers can differ between drafts, so match the plan by its title.
-      const want = c.mileage && next.mileage.find((m) => m.title === c.mileage)
-      if (want && !want.is_selected) {
-        const r = await setMileage(id, want.plan_number); next = { ...next, mileage: r.mileage_plans, total: money(r.total_price) }
-      }
-      if (c.protection && !next.packages.find((p) => p.id === c.protection)?.is_selected) {
-        const r = await setProtection(id, c.protection); next = { ...next, packages: r.packages, total: money(r.total_price) }
-      }
-      for (const [code, qty] of Object.entries(c.addons)) {
-        if (qty > 0) { const r = await setAddon(id, code, qty); next = { ...next, addons: r.addons, total: money(r.total_price) } }
-      }
-      if (c.driver) { try { await setDriver(id, c.driver) } catch { /* the form still has the details */ } }
-    }
     const summary = await getSummary(b.booking_id)
-    setSt((s) => ({ ...s, ...next, summary, total: money(summary.total_price) ?? next.total, phase: 'ready', busy: false, error: '' }))
+    setSt((s) => ({ ...s, ...opts, summary, total: money(summary.total_price) ?? money(b.total_price), phase: 'ready', busy: false, error: '' }))
   }
 
-  // Same search again, find the same car, make a new draft.
-  async function refreshOffer() {
-    const loc = await resolveLocation(search.place)
-    const base = { loc, from: search.from, to: search.to, time: search.time }
-    let r = await findOffers(base, trip, want)
-    const find = (list) => list.find((o) => o.offer_id === curRef.current.offer_id) || list.find((o) => o.title === curRef.current.title)
-    for (let i = 0; i < 3 && !find(r.offers) && r.canMore; i++) r = await loadMore(base, r)
-    return find(r.offers) || curRef.current
-  }
-
-  async function recover() {
+  // The draft or the held price ran out: back to choosing a car, with a note on why.
+  function expire() {
     if (recovering.current) return
     recovering.current = true
-    setSt((s) => ({ ...s, busy: true }))
-    try {
-      const fresh = await refreshOffer()
-      curRef.current = fresh
-      setCur(fresh)
-      await start(fresh, true)
-      say(t('Your offer timed out, so we fetched a fresh one. Same {title}, and your choices are kept.', { title: fresh.title }))
-    } finally { recovering.current = false }
+    onExpired()
   }
 
   useEffect(() => {
@@ -297,13 +262,13 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
   useEffect(() => {
     const t = setInterval(() => {
       setNow(Date.now())
-      if (holdEnd.current && Date.now() > holdEnd.current && !recovering.current) recover().catch((e) => say(e.message))
+      if (holdEnd.current && Date.now() > holdEnd.current && !recovering.current) expire()
     }, 1000)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Runs one change against the draft. If the draft has expired, rebuild it quietly and carry on.
+  // Runs one change against the draft. If the draft has expired, go back to choosing a car.
   async function act(op, remember) {
     setSt((s) => ({ ...s, busy: true }))
     try {
@@ -315,8 +280,8 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
         setSt((s) => ({ ...s, summary, total: money(summary.total_price) ?? s.total }))
       } catch (e) {
         if (!isExpiry(e)) throw e
-        remember?.()
-        await recover()
+        expire()
+        return
       }
       bumpRef.current?.classList.remove('bump'); void bumpRef.current?.offsetWidth; bumpRef.current?.classList.add('bump')
     } catch (e) { say(t('That didn’t work: {error}', { error: e.message })) }
@@ -338,11 +303,11 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
     choices.current.driver = driver
     setSt((s) => ({ ...s, busy: true }))
     try {
-      try { await setDriver(idRef.current, driver) } catch (e) { if (!isExpiry(e)) throw e; await recover() }
+      try { await setDriver(idRef.current, driver) } catch (e) { if (isExpiry(e)) { expire(); return } throw e }
       const sum = await getSummary(idRef.current)
       if (sum.missing_driver_fields?.length) throw new Error(t('Still missing: {fields}', { fields: sum.missing_driver_fields.join(', ') }))
       setConfirm({ sum, sms: 'no', accepted: {} })
-    } catch (e) { say(t('Couldn’t prepare the booking: {error}', { error: e.message })) }
+    } catch (e) { if (isExpiry(e)) expire(); else say(t('Couldn’t prepare the booking: {error}', { error: e.message })) }
     finally { setSt((s) => ({ ...s, busy: false })) }
   }
 
@@ -356,7 +321,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone }) {
       onDone({ result, sum, offer: curRef.current })
     } catch (e) {
       setConfirm(null)
-      say(t('The booking wasn’t confirmed: {error}', { error: e.message }))
+      if (isExpiry(e)) expire(); else say(t('The booking wasn’t confirmed: {error}', { error: e.message }))
     } finally { setSt((s) => ({ ...s, busy: false })) }
   }
 

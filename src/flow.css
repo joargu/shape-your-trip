@@ -207,3 +207,5 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .overview .pick .mk { background: var(--good-soft); color: var(--good); }
 .overview small:empty { display: none; }
 .overview small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.relaxed.expired { border-color: var(--warn); }
+.relaxed.expired .link { margin-left: auto; }

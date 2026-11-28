@@ -225,6 +225,8 @@ const DE = {
   'Winter-ready tyres': 'Wintertaugliche Bereifung',
   '{km} included, then {price} for each additional km': '{km} sind inklusive, danach kostet jeder zusätzliche Kilometer {price}',
   'Booking option: Our best price – free cancellation and rebooking within 24 hours.': 'Buchungsoption: Unser bester Preis – Kostenlose Stornierung und Umbuchung innerhalb von 24 Stunden.',
+  'Your booking session expired, so the price is no longer held. Please choose your car again.': 'Deine Buchungssitzung ist abgelaufen, der Preis wird nicht mehr gehalten. Bitte wähle dein Auto erneut.',
+  'Dismiss': 'Schließen',
   // Parse defaults
   'Search results come from Sixt in English.': 'Die Ergebnisse von Sixt sind auf Englisch.',
 }
