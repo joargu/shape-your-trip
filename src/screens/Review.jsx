@@ -109,10 +109,12 @@ function Overview({ mile, prot, protId, addons, info, days }) {
     it.sub = [...(prot.features || []), prot.deductible_text].filter(Boolean).join(' · ')
     cats.push({ id: 'prot', title: 'Protection', items: [it] })
   }
-  for (const g of groupExtras(picked)) {
+  // all chosen extras in one block, in the same fixed order as the Extras section
+  const chosen = groupExtras(picked).flatMap((g) => g.items)
+  if (chosen.length) {
     cats.push({
-      id: g.id, title: g.title,
-      items: g.items.map((a) => {
+      id: 'extras', title: 'Extras',
+      items: chosen.map((a) => {
         // the live label of a selected extra is the price actually charged; fall back to the first-seen one
         const pr = parsePriceLabel(a.price_label || info[a.charge_code]?.price_label)
         return priced(nameOf(a), pr.amount, pr.per, qtyOf(a))
