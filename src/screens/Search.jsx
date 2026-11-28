@@ -149,7 +149,7 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
       <form className="ask" onSubmit={(e) => { e.preventDefault(); onFind() }} autoComplete="off">
         <div className="ask-row">
           <span className="ask-icon"><Spark /></span>
-          <input value={text} onChange={(e) => onText(e.target.value)} aria-label={t('Describe your trip')} placeholder={t('SUV at Munich Airport next weekend for 4 people')} />
+          <input value={text} onChange={(e) => onText(e.target.value)} aria-label={t('Describe your trip')} placeholder={t('Hybrid SUV at Munich Airport next weekend for 4 people')} />
           <button className="btn" type="submit">{t('Find cars')} <span aria-hidden="true">→</span></button>
         </div>
         <div className="parsed" aria-live="polite">

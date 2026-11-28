@@ -63,7 +63,7 @@ const DE = {
   'Say where and when. Show us who’s coming.': 'Sag uns wo und wann. Zeig uns, wer mitkommt.',
   'Type it the way you’d text a friend, then pack the car below. We turn both into a live search you can tweak.': 'Schreib es, wie du es einem Freund schreiben würdest, und pack dann unten das Auto. Daraus machen wir eine Live-Suche, die du anpassen kannst.',
   'Describe your trip': 'Beschreibe deine Reise',
-  'SUV at Munich Airport next weekend for 4 people': 'SUV am Flughafen München nächstes Wochenende für 4 Personen',
+  'Hybrid SUV at Munich Airport next weekend for 4 people': 'Hybrid-SUV am Flughafen München nächstes Wochenende für 4 Personen',
   'Find cars': 'Autos finden',
   'Where': 'Wo',
   'From': 'Von',
