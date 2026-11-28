@@ -1,6 +1,8 @@
+import { Fragment } from 'react'
 import { euro } from '../trip/engine.js'
 import { MODES } from '../trip/catalog.js'
 import { t } from '../i18n.js'
+import { AGE_GROUPS, ageGroupOf, childrenBySeat } from '../trip/childSeats.js'
 
 const TRAY = [
   { kind: 'adult', label: 'Adult', count: (t) => t.adults, min: 1 },
@@ -18,18 +20,41 @@ export function PackingTray({ trip, onAdd, onRemove }) {
       {TRAY.map((it) => {
         const n = it.count(trip)
         return (
-          <div
-            key={it.kind}
-            className="tray-item"
-            draggable
-            onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.kind); e.dataTransfer.effectAllowed = 'copy' }}
-            title={t('Drag into the car or use + and −')}
-          >
-            <span className="grip" aria-hidden="true">⋮⋮</span>
-            <span className="tray-label">{t(it.label)}{it.note && <span className="tray-note">{t(it.note)}</span>}</span>
-            <button type="button" className="step" aria-label={t('Remove {item}', { item: t(it.label) })} disabled={n <= it.min} onClick={() => onRemove(it.kind)}>−</button>
+          <Fragment key={it.kind}>
+            <div
+              className="tray-item"
+              draggable
+              onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.kind); e.dataTransfer.effectAllowed = 'copy' }}
+              title={t('Drag into the car or use + and −')}
+            >
+              <span className="grip" aria-hidden="true">⋮⋮</span>
+              <span className="tray-label">{t(it.label)}{it.note && <span className="tray-note">{t(it.note)}</span>}</span>
+              <button type="button" className="step" aria-label={t('Remove {item}', { item: t(it.label) })} disabled={n <= it.min} onClick={() => onRemove(it.kind)}>−</button>
+              <span className="tray-count">{n}</span>
+              <button type="button" className="step" aria-label={t('Add {item}', { item: t(it.label) })} disabled={it.max != null && n >= it.max} onClick={() => onAdd(it.kind)}>+</button>
+            </div>
+            {it.kind === 'child' && n > 0 && <ChildAges trip={trip} onAdd={onAdd} onRemove={onRemove} />}
+          </Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
+// Under "Child": how many children are in each age group, which decides the seat Sixt offers.
+function ChildAges({ trip, onAdd, onRemove }) {
+  const counts = childrenBySeat(trip.children)
+  return (
+    <div className="tray-ages" role="group" aria-label={t('Children by age')}>
+      {AGE_GROUPS.map((g) => {
+        const n = counts[g.seat]
+        const last = trip.children.map(ageGroupOf).lastIndexOf(g.seat)
+        return (
+          <div key={g.seat} className="tray-age">
+            <span className="tray-label">{t(g.label)}<span className="tray-note">{t(g.seatName)}</span></span>
+            <button type="button" className="step" aria-label={t('Remove a child aged {age}', { age: t(g.label) })} disabled={n === 0} onClick={() => onRemove('child', last)}>−</button>
             <span className="tray-count">{n}</span>
-            <button type="button" className="step" aria-label={t('Add {item}', { item: t(it.label) })} disabled={it.max != null && n >= it.max} onClick={() => onAdd(it.kind)}>+</button>
+            <button type="button" className="step" aria-label={t('Add a child aged {age}', { age: t(g.label) })} onClick={() => onAdd('child', g.seat)}>+</button>
           </div>
         )
       })}

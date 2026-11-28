@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { initialTrip, applyPatch, withChildren } from './trip/tripModel.js'
 import { resolveTrip } from './trip/engine.js'
+import { DEFAULT_SEAT } from './trip/childSeats.js'
 import { resolveLocation } from './api/sixt.js'
 import { parse, defaultPlace } from './search/parse.js'
 import { t, useLang, setLang, getLang } from './i18n.js'
@@ -94,9 +95,10 @@ export default function App() {
   }, [search.place])
 
   const edit = (patch) => setTrip((t) => applyPatch(t, patch))
-  const onAdd = (kind) => setTrip((t) => {
+  // seat: for a child, its age group (see trip/childSeats.js); without one it's 15 months – 7 years.
+  const onAdd = (kind, seat) => setTrip((t) => {
     if (kind === 'adult') return applyPatch(t, { adults: Math.min(8, t.adults + 1) })
-    if (kind === 'child') return applyPatch(t, { children: withChildren(t, t.children.length + 1) })
+    if (kind === 'child') return applyPatch(t, { children: [...t.children, { seat: typeof seat === 'string' ? seat : DEFAULT_SEAT }] })
     if (kind === 'large') return applyPatch(t, { luggage: { large: t.luggage.large + 1 } })
     if (kind === 'carry') return applyPatch(t, { luggage: { carry: t.luggage.carry + 1 } })
     if (kind === 'skis') return applyPatch(t, { skis: Math.min(6, t.skis + 1) })

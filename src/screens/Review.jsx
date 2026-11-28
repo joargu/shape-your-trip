@@ -7,6 +7,7 @@ import {
 } from '../api/sixt.js'
 import { parseIso } from '../search/parse.js'
 import { t, plural, useLang, eur, niceDate } from '../i18n.js'
+import { childrenBySeat, seatKindOf } from '../trip/childSeats.js'
 
 const nice = (s) => niceDate(parseIso(s))
 // Mileage prices are differences to the default plan, so they can be negative: "-1.19 EUR one-time".
@@ -387,8 +388,10 @@ export default function Review({ offer, search, trip, want, onBack, onDone, onEx
                     <div key={g.id} className="xgroup">
                       <div className="xhead"><span>{t(g.title)}</span>{picked > 0 && <span className="count">{t('{n} selected', { n: picked })}</span>}</div>
                       {g.items.map((a) => {
-                        const kids = trip.children.length
-                        const suggested = kids > 0 && KIDS.includes(a.charge_code) ? (kids > 1 ? t('For your {n} children', { n: kids }) : t('For your {n} child', { n: 1 })) : ''
+                        // Child seats: only the seat that matches the children's age groups gets the hint.
+                        const kind = KIDS.includes(a.charge_code) ? seatKindOf(a) : null
+                        const kids = kind ? childrenBySeat(trip.children)[kind] : 0
+                        const suggested = kids > 0 ? (kids > 1 ? t('For your {n} children', { n: kids }) : t('For your {n} child', { n: 1 })) : ''
                         return <Extra key={a.charge_code} a={a} info={a} qty={a.quantity} busy={st.busy} suggested={suggested} onQty={(q) => setExtra(a.charge_code, q)} />
                       })}
                     </div>
