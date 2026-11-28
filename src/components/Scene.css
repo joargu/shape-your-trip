@@ -1,0 +1,4 @@
+/* Top view of the car (Scene.jsx): upright, front at the bottom, orange stick figures. */
+.scene { padding: 8px 0; }
+.scene .cseat { fill: none; stroke-dasharray: 5 4; }
+@media (max-width: 620px) { .scene svg { max-width: 320px; } }
