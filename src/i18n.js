@@ -116,7 +116,7 @@ const DE = {
   // Packing tray + scene
   'Add people and luggage': 'Personen und Gepäck hinzufügen',
   'Drag into the car or use + and −': 'Ins Auto ziehen oder + und − nutzen',
-  'Adult': 'Erwachsener', 'Child': 'Kind', 'Suitcase': 'Koffer', 'Small bag': 'Kleine Tasche', 'Skis': 'Ski', 'Dog': 'Hund',
+  'Adult': 'Erwachsener', 'Child': 'Kind', '12 and under': 'bis 12 Jahre', 'Suitcase': 'Koffer', 'Small bag': 'Kleine Tasche', 'Skis': 'Ski', 'Dog': 'Hund',
   'Bag': 'Tasche', 'Driver': 'Fahrer',
   'Remove {item}': '{item} entfernen',
   'Add {item}': '{item} hinzufügen',

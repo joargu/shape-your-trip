@@ -4,7 +4,8 @@ import { t } from '../i18n.js'
 
 const TRAY = [
   { kind: 'adult', label: 'Adult', count: (t) => t.adults, min: 1 },
-  { kind: 'child', label: 'Child', count: (t) => t.children.length, min: 0 },
+  // Children need a child seat up to 12; older ones count as adults.
+  { kind: 'child', label: 'Child', note: '12 and under', count: (t) => t.children.length, min: 0 },
   { kind: 'large', label: 'Suitcase', count: (t) => t.luggage.large, min: 0 },
   { kind: 'carry', label: 'Small bag', count: (t) => t.luggage.carry, min: 0 },
   { kind: 'skis', label: 'Skis', count: (t) => t.skis, min: 0 },
@@ -25,7 +26,7 @@ export function PackingTray({ trip, onAdd, onRemove }) {
             title={t('Drag into the car or use + and −')}
           >
             <span className="grip" aria-hidden="true">⋮⋮</span>
-            <span className="tray-label">{t(it.label)}</span>
+            <span className="tray-label">{t(it.label)}{it.note && <span className="tray-note">{t(it.note)}</span>}</span>
             <button type="button" className="step" aria-label={t('Remove {item}', { item: t(it.label) })} disabled={n <= it.min} onClick={() => onRemove(it.kind)}>−</button>
             <span className="tray-count">{n}</span>
             <button type="button" className="step" aria-label={t('Add {item}', { item: t(it.label) })} disabled={it.max != null && n >= it.max} onClick={() => onAdd(it.kind)}>+</button>
