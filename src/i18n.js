@@ -265,6 +265,13 @@ const DE = {
   '{price} a day': '{price} pro Tag',
   'Prices are rough estimates, because Sixt couldn’t be reached.': 'Die Preise sind grobe Schätzungen, weil Sixt nicht erreichbar war.',
   'This group is too big for two of our cars. Each car is a separate reservation with its own main driver, so you could split the group across several bookings. A Sixt branch can help you plan a larger group.': 'Die Gruppe ist auch für zwei unserer Autos zu groß. Jedes Auto ist eine eigene Reservierung mit eigenem Hauptfahrer, du könntest die Gruppe also auf mehrere Buchungen aufteilen. Eine Sixt-Filiale hilft dir gern bei größeren Gruppen.',
+  // Destination
+  'Going to': 'Ziel', 'optional': 'optional', 'Destination': 'Reiseziel',
+  'Munich': 'München', 'Vienna': 'Wien', 'Cologne': 'Köln', 'Zurich': 'Zürich', 'Prague': 'Prag',
+  'Venice': 'Venedig', 'Milan': 'Mailand', 'Lake Como': 'Comer See',
+  'For your dog': 'Für deinen Hund', 'For your skis': 'Für deine Ski',
+  'For your trip to {place}': 'Für deine Reise nach {place}', 'For mountain roads in winter': 'Für Bergstraßen im Winter',
+  'If someone else drives too': 'Falls noch jemand fährt',
 }
 
 export function t(key, vars) {

@@ -8,6 +8,8 @@ import { getOffers, offerArgs, perDay } from '../api/sixt.js'
 import { constraints, toFilters, needs, GROUP_LABEL } from '../search/offers.js'
 import { iso, addDays, parseIso, dayCount } from '../search/parse.js'
 import { t, plural, useLang, niceDate, locale } from '../i18n.js'
+import { CITIES } from '../trip/catalog.js'
+import { cityName, destinationId } from '../trip/destination.js'
 
 const EXAMPLES = [
   ['Cheapest electric, next weekend', 'Cheapest electric car at Munich Airport next weekend'],
@@ -115,6 +117,24 @@ function Chip({ cls = '', k, children, onRemove, assumed }) {
   )
 }
 
+// Where the trip goes (optional): one of the known cities, or nothing. Typing a name that isn't in
+// the list leaves it unset. It also fills in from the text box ("… to Innsbruck").
+function Destination({ value, onChange }) {
+  const [typed, setTyped] = useState(t(cityName(value)))
+  useEffect(() => { setTyped(t(cityName(value))) }, [value])
+  const pick = (v) => {
+    setTyped(v)
+    const id = destinationId(v) || Object.keys(CITIES).find((k) => t(CITIES[k].name).toLowerCase() === v.trim().toLowerCase()) || null
+    if (id !== value && (id || !v.trim())) onChange(id)
+  }
+  return (
+    <Chip k="Going to" onRemove={value ? () => { setTyped(''); onChange(null) } : undefined}>
+      <input list="destinations" value={typed} placeholder={t('optional')} onChange={(e) => pick(e.target.value)} aria-label={t('Destination')} />
+      <datalist id="destinations">{Object.values(CITIES).map((c) => <option key={c.name} value={t(c.name)} />)}</datalist>
+    </Chip>
+  )
+}
+
 export default function Search({ text, onText, search, setSearch, want, setWant, trip, resolved, onAdd, onRemove, onFind, loc, locError, edit }) {
   useLang()
   const n = needs(trip)
@@ -157,6 +177,7 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
             <input list="places" value={search.place} onChange={setField('place', 'place')} aria-label={t('Pickup and return place')} />
             <datalist id="places">{PLACES.map((p) => <option key={p} value={t(p)} />)}</datalist>
           </Chip>
+          <Destination value={trip.to} onChange={(id) => edit({ to: id })} />
           <Chip k="From" assumed={A('dates')}><input type="date" value={search.from} onChange={setField('from', 'dates')} aria-label={t('Pickup date')} /></Chip>
           <Chip k="To" assumed={A('dates')}><input type="date" value={search.to} onChange={setField('to', 'dates')} aria-label={t('Return date')} /></Chip>
           <Chip k="At" assumed={A('time')}><input type="time" step="1800" value={search.time} onChange={setField('time', 'time')} aria-label={t('Time')} /></Chip>

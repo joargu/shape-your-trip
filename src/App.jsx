@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { initialTrip, applyPatch, withChildren } from './trip/tripModel.js'
 import { resolveTrip } from './trip/engine.js'
 import { DEFAULT_SEAT } from './trip/childSeats.js'
+import { destinationInText } from './trip/destination.js'
 import { resolveLocation } from './api/sixt.js'
 import { parse, defaultPlace } from './search/parse.js'
 import { t, useLang, setLang, getLang } from './i18n.js'
@@ -71,6 +72,8 @@ export default function App() {
         if (large != null) patch.luggage = { large, carry: 0 }
         if (skis != null) patch.skis = skis
         if (dog) patch.dog = true
+        const dest = destinationInText(text) // "… to Innsbruck"; left as it is when none is named
+        if (dest) patch.to = dest
         return applyPatch(tr, patch)
       })
     }, 350)
@@ -150,7 +153,7 @@ export default function App() {
         <Cars notice={notice} onDismiss={() => setNotice('')} search={search} trip={trip} want={want} setWant={setWant} onEdit={() => go('search')} onPick={(o) => { setNotice(''); setOffer(o); setScreen('review'); window.scrollTo(0, 0) }} />
       )}
       {screen === 'review' && offer && (
-        <Review key={offer.offer_id} offer={offer} search={search} trip={trip} want={want} onBack={() => go('cars')} onExpired={() => { setOffer(null); setNotice(t('Your booking session expired, so the price is no longer held. Please choose your car again.')); setScreen('cars'); window.scrollTo(0, 0) }} onDone={(d) => { setDone(d); setScreen('done'); window.scrollTo(0, 0) }} />
+        <Review key={offer.offer_id} offer={offer} search={search} trip={trip} want={want} loc={loc} onBack={() => go('cars')} onExpired={() => { setOffer(null); setNotice(t('Your booking session expired, so the price is no longer held. Please choose your car again.')); setScreen('cars'); window.scrollTo(0, 0) }} onDone={(d) => { setDone(d); setScreen('done'); window.scrollTo(0, 0) }} />
       )}
       {screen === 'done' && done && <Done data={done} onRestart={restart} />}
     </div>

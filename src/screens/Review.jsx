@@ -8,6 +8,7 @@ import {
 import { parseIso } from '../search/parse.js'
 import { t, plural, useLang, eur, niceDate } from '../i18n.js'
 import { childrenBySeat, seatKindOf } from '../trip/childSeats.js'
+import { tripReason } from '../trip/destination.js'
 
 const nice = (s) => niceDate(parseIso(s))
 // Mileage prices are differences to the default plan, so they can be negative: "-1.19 EUR one-time".
@@ -195,7 +196,7 @@ function Extra({ a, info, qty, busy, suggested, onQty }) {
   )
 }
 
-export default function Review({ offer, search, trip, want, onBack, onDone, onExpired }) {
+export default function Review({ offer, search, trip, want, loc, onBack, onDone, onExpired }) {
   const lang = useLang()
   const langRef = useRef(lang)
   const [cur, setCur] = useState(offer)
@@ -396,7 +397,8 @@ export default function Review({ offer, search, trip, want, onBack, onDone, onEx
                         // Child seats: only the seat that matches the children's age groups gets the hint.
                         const kind = KIDS.includes(a.charge_code) ? seatKindOf(a) : null
                         const kids = kind ? childrenBySeat(trip.children)[kind] : 0
-                        const suggested = kids > 0 ? (kids > 1 ? t('For your {n} children', { n: kids }) : t('For your {n} child', { n: 1 })) : ''
+                        const suggested = kids > 0 ? (kids > 1 ? t('For your {n} children', { n: kids }) : t('For your {n} child', { n: 1 }))
+                          : tripReason(a.charge_code, { trip, search, loc }, t) // dog, skis, destination, winter, 2+ adults
                         return <Extra key={a.charge_code} a={a} info={a} qty={a.quantity} busy={st.busy} suggested={suggested} onQty={(q) => setExtra(a.charge_code, q)} />
                       })}
                     </div>
