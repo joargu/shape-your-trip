@@ -3,6 +3,7 @@ import { initialTrip, applyPatch, withChildren } from './trip/tripModel.js'
 import { resolveTrip } from './trip/engine.js'
 import { DEFAULT_SEAT } from './trip/childSeats.js'
 import { destinationInText } from './trip/destination.js'
+import AssistantDock from './components/Assistant.jsx'
 import { resolveLocation } from './api/sixt.js'
 import { parse, defaultPlace } from './search/parse.js'
 import { t, useLang, setLang, getLang } from './i18n.js'
@@ -55,6 +56,9 @@ export default function App() {
   const [loc, setLoc] = useState(null)
   const [locError, setLocError] = useState('')
   const [notice, setNotice] = useState('')
+  // Trip assistant: docked once the person starts choosing by hand; note = a message popping out of the dock.
+  const [docked, setDocked] = useState(false)
+  const [note, setNote] = useState(null)
 
   const resolved = useMemo(() => resolveTrip(trip), [trip, lang]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -120,6 +124,16 @@ export default function App() {
 
   const go = (s) => { if (s === 'review' && !offer) s = 'cars'; setScreen(s); window.scrollTo(0, 0) }
   const restart = () => { setOffer(null); setDone(null); go('search') }
+  // Tapping the dock: reopen a closed message, else back to the search line as a speech bubble.
+  const openAssistant = () => {
+    if (note && !note.open) { setNote((n) => ({ ...n, open: true })); return }
+    if (screen !== 'search') go('search')
+    setDocked(false)
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      document.querySelector('.ask-row input')?.focus({ preventScroll: true })
+    })
+  }
 
   return (
     <div className="app">
@@ -142,18 +156,20 @@ export default function App() {
         )}
       </header>
 
+      <AssistantDock show={screen !== 'done' && (screen !== 'search' || docked)} note={note} onOpen={openAssistant} onClose={() => setNote((n) => n && { ...n, open: false })} />
+
       {screen === 'search' && (
         <Search
           text={text} onText={setText} search={search} setSearch={setSearch} want={want} setWant={setWant}
           trip={trip} resolved={resolved} onAdd={onAdd} onRemove={onRemove} onFind={() => go('cars')}
-          loc={loc} locError={locError} edit={edit}
+          loc={loc} locError={locError} edit={edit} docked={docked} onDock={() => setDocked(true)} onAsk={openAssistant}
         />
       )}
       {screen === 'cars' && (
         <Cars notice={notice} onDismiss={() => setNotice('')} search={search} trip={trip} want={want} setWant={setWant} onEdit={() => go('search')} onPick={(o) => { setNotice(''); setOffer(o); setScreen('review'); window.scrollTo(0, 0) }} />
       )}
       {screen === 'review' && offer && (
-        <Review key={offer.offer_id} offer={offer} search={search} trip={trip} want={want} loc={loc} onTrip={edit} onBack={() => go('cars')} onExpired={() => { setOffer(null); setNotice(t('Your booking session expired, so the price is no longer held. Please choose your car again.')); setScreen('cars'); window.scrollTo(0, 0) }} onDone={(d) => { setDone(d); setScreen('done'); window.scrollTo(0, 0) }} />
+        <Review key={offer.offer_id} offer={offer} search={search} trip={trip} want={want} loc={loc} onTrip={edit} onNote={setNote} onBack={() => go('cars')} onExpired={() => { setOffer(null); setNotice(t('Your booking session expired, so the price is no longer held. Please choose your car again.')); setScreen('cars'); window.scrollTo(0, 0) }} onDone={(d) => { setDone(d); setScreen('done'); window.scrollTo(0, 0) }} />
       )}
       {screen === 'done' && done && <Done data={done} onRestart={restart} />}
     </div>

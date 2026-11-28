@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Scene from '../components/Scene.jsx'
 import { PackingTray } from '../components/Controls.jsx'
 import TripView from '../components/TripView.jsx'
@@ -135,8 +135,16 @@ function Destination({ value, onChange }) {
   )
 }
 
-export default function Search({ text, onText, search, setSearch, want, setWant, trip, resolved, onAdd, onRemove, onFind, loc, locError, edit }) {
+export default function Search({ text, onText, search, setSearch, want, setWant, trip, resolved, onAdd, onRemove, onFind, loc, locError, edit, docked, onDock, onAsk }) {
   useLang()
+  // The search line is the assistant's speech bubble. Once the person chooses things by hand
+  // (packing, the car, the calendar, the drawing) it shrinks into the dock in the top right. The
+  // area keeps its height while docked, so nothing under the pointer moves.
+  const areaRef = useRef(null)
+  const [areaH, setAreaH] = useState(null)
+  useEffect(() => { if (!docked) setAreaH(null) }, [docked])
+  const dock = () => { if (docked) return; setAreaH(areaRef.current?.offsetHeight || null); onDock?.() }
+  const dockOnChoice = (e) => { if (e.target.closest('button, input, select, svg')) dock() }
   const n = needs(trip)
   const A = (k) => search.assumed.has(k)
   const setField = (field, assumedKey) => (e) => {
@@ -166,11 +174,14 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
         <p className="lede">{t('Type it the way you’d text a friend, then pack the car below. We turn both into a live search you can tweak.')}</p>
       </div>
 
+      <div ref={areaRef} className={`ask-area ${docked ? 'docked' : ''}`} style={docked && areaH ? { minHeight: areaH } : undefined}>
       <form className="ask" onSubmit={(e) => { e.preventDefault(); onFind() }} autoComplete="off">
-        <div className="ask-row">
-          <span className="ask-icon"><Spark /></span>
-          <input value={text} onChange={(e) => onText(e.target.value)} aria-label={t('Describe your trip')} placeholder={t('SUV at Munich Airport next weekend for 4 people')} />
-          <button className="btn" type="submit">{t('Find cars')} <span aria-hidden="true">→</span></button>
+        <div className="ask-bubble" aria-hidden={docked || undefined}>
+          <div className="ask-row">
+            <span className="ask-icon"><Spark /></span>
+            <input value={text} onChange={(e) => onText(e.target.value)} tabIndex={docked ? -1 : undefined} aria-label={t('Describe your trip')} placeholder={t('SUV at Munich Airport next weekend for 4 people')} />
+            <button className="btn" type="submit" tabIndex={docked ? -1 : undefined}>{t('Find cars')} <span aria-hidden="true">→</span></button>
+          </div>
         </div>
         <div className="parsed" aria-live="polite">
           <Chip k="Where" assumed={A('place')}>
@@ -190,12 +201,21 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
           {want.cheapest && <Chip onRemove={off('cheapest')}><b>{t('Cheapest first')}</b></Chip>}
           {search.assumed.size > 0 && <span className="legend">{t('Dashed chips weren’t in your message, so we filled in a default. Tap to change.')}</span>}
         </div>
+        {docked && (
+          <div className="docked-hint">
+            <button type="button" className="link" onClick={onAsk}><Spark /> {t('Prefer to just describe your trip?')}</button>
+            <button className="btn" type="submit">{t('Find cars')} <span aria-hidden="true">→</span></button>
+          </div>
+        )}
       </form>
-      <div className="examples"><span>{t('Try:')}</span>
-        {EXAMPLES.map(([label, q]) => <button key={label} type="button" className="ex" onClick={() => onText(t(q))}>{t(label)}</button>)}
+      {!docked && (
+        <div className="examples"><span>{t('Try:')}</span>
+          {EXAMPLES.map(([label, q]) => <button key={label} type="button" className="ex" onClick={() => onText(t(q))}>{t(label)}</button>)}
+        </div>
+      )}
       </div>
 
-      <div className="search-grid">
+      <div className="search-grid" onClickCapture={dockOnChoice} onDropCapture={dock}>
         <div className="pair">
         <div className="stage">
           <div className="stage-head">
@@ -236,7 +256,9 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
         </div>
       </div>
 
-      <TripView trip={trip} live={live} days={dayCount(search.from, search.to)} onEdit={edit} />
+      <div onClickCapture={dockOnChoice}>
+        <TripView trip={trip} live={live} days={dayCount(search.from, search.to)} onEdit={edit} />
+      </div>
 
       <details className="api"><summary>{t('Show the GetOffers call this search makes')}</summary>
         <pre>{apiArgs ? `GetOffers ${JSON.stringify(apiArgs, null, 2)}${clientSide.length ? `\n\n${t('// Done in the app after the call (GetOffers has no option for it):')}\n// ${clientSide.join(', ')}` : ''}` : t('Waiting for the branch to be resolved (SuggestLocations, then SelectLocation).')}</pre>

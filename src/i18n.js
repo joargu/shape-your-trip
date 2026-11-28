@@ -279,6 +279,10 @@ const DE = {
   'Done: no child seats in the booking, since you’re bringing your own.': 'Erledigt: keine Kindersitze in der Buchung, da du eigene mitbringst.',
   'Add Sixt seats after all': 'Doch Sixt-Sitze buchen',
   'Added for your child': 'Für dein Kind hinzugefügt', 'Added for your {n} children': 'Für deine {n} Kinder hinzugefügt',
+  // Trip assistant dock
+  'Trip assistant': 'Reiseassistent', 'Trip assistant: new message': 'Reiseassistent: neue Nachricht',
+  'Prefer to just describe your trip?': 'Lieber einfach deine Reise beschreiben?',
+  'Close': 'Schließen',
 }
 
 export function t(key, vars) {

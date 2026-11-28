@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import CarImage from '../components/CarImage.jsx'
-import { Chevron, Spark } from '../components/Icons.jsx'
+import { Chevron } from '../components/Icons.jsx'
 import {
   money, parsePriceLabel, createBooking, loadOptions, getSummary,
   setMileage, setProtection, setAddon, setAddons, setDriver, confirmBooking, isExpiry,
@@ -197,7 +197,8 @@ function Extra({ a, info, qty, busy, suggested, onQty }) {
 }
 
 // onTrip: saves answers that should outlast this booking (e.g. bringing your own child seats).
-export default function Review({ offer, search, trip, want, loc, onTrip, onBack, onDone, onExpired }) {
+// onNote: shows a message from the trip assistant (it pops out of the dock in the top right).
+export default function Review({ offer, search, trip, want, loc, onTrip, onNote, onBack, onDone, onExpired }) {
   const lang = useLang()
   const langRef = useRef(lang)
   const [cur, setCur] = useState(offer)
@@ -367,6 +368,26 @@ export default function Review({ offer, search, trip, want, loc, onTrip, onBack,
     } finally { setSt((s) => ({ ...s, busy: false })) }
   }
 
+  // The assistant tells the person it added seats for the children, from the dock in the top right.
+  // Answering is optional: ignored, the seats stay (and can still be removed under Extras).
+  useEffect(() => {
+    if (!onNote) return
+    const show = st.phase === 'ready' && trip.children.length > 0 && (trip.ownSeats || (seats.length > 0 && !seatsKept))
+    if (!show) { onNote(null); return }
+    const text = trip.ownSeats
+      ? t('Done: no child seats in the booking, since you’re bringing your own.')
+      : t('I’ve added seats for the children: {seats}. If you’ll be bringing your own and want them removed, let me know.', { seats: seats.map((x) => `${x.qty}× ${seatTitle(x.code)}`).join(', ') })
+    const replies = trip.ownSeats
+      ? [{ label: t('Add Sixt seats after all'), onClick: rentSeats, disabled: st.busy }]
+      : [
+        { label: t('Remove them, we’re bringing our own'), onClick: ownSeats, disabled: st.busy },
+        { label: t('Keep them'), onClick: () => setSeatsKept(true), disabled: st.busy },
+      ]
+    onNote((prev) => ({ open: prev ? prev.open : true, text, replies }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st.phase, st.busy, st.addons, seats, seatsKept, trip.ownSeats, trip.children.length, lang])
+  useEffect(() => () => onNote?.(null), []) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (st.phase === 'error') {
     return <section className="s-review"><div className="empty">{t('Couldn’t start the booking: {error}', { error: st.error })}<br /><button type="button" className="btn ghost" onClick={onBack} style={{ marginTop: 10 }}>{t('Back to cars')}</button></div></section>
   }
@@ -403,30 +424,6 @@ export default function Review({ offer, search, trip, want, loc, onTrip, onBack,
 
           {loading ? <div className="sec skeleton" style={{ height: 180 }} /> : (
             <>
-              {/* The assistant says it added seats for the children; answering is optional. Ignored = kept. */}
-              {trip.children.length > 0 && (trip.ownSeats || (seats.length > 0 && !seatsKept)) && (
-                <div className="agent-msg" role="status" aria-label={t('Child seats')}>
-                  <span className="agent-avatar" aria-hidden="true"><Spark /></span>
-                  <div className="agent-body">
-                    <p className="agent-bubble">
-                      {trip.ownSeats
-                        ? t('Done: no child seats in the booking, since you’re bringing your own.')
-                        : t('I’ve added seats for the children: {seats}. If you’ll be bringing your own and want them removed, let me know.', { seats: seats.map((x) => `${x.qty}× ${seatTitle(x.code)}`).join(', ') })}
-                    </p>
-                    <div className="chips">
-                      {trip.ownSeats
-                        ? <button type="button" className="chip" disabled={st.busy} onClick={rentSeats}>{t('Add Sixt seats after all')}</button>
-                        : (
-                          <>
-                            <button type="button" className="chip" disabled={st.busy} onClick={ownSeats}>{t('Remove them, we’re bringing our own')}</button>
-                            <button type="button" className="chip" disabled={st.busy} onClick={() => setSeatsKept(true)}>{t('Keep them')}</button>
-                          </>
-                        )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
               <Section title={t('Mileage')} open={open.mileage} onToggle={() => toggle('mileage')}
                 cur={mile ? `${mile.title}${mile.price_label ? ` · ${deltaLabel(mile.price_label)}` : t(' · included')}` : '…'}>
                 {st.mileage.map((m) => (

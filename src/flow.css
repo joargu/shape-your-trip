@@ -28,7 +28,7 @@ h3 { font-size: 18px; font-weight: 700; }
 .ask-row { display: flex; gap: 10px; align-items: center; }
 .ask-icon { color: var(--accent); display: grid; margin-left: 6px; }
 .ask-row > input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 18px; padding: 10px 6px; outline: none; }
-.ask-row:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); border-radius: 12px; }
+.ask-row:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
 .parsed { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .pchip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); border-radius: 10px; padding: 6px 8px 6px 10px; font-size: 14px; }
 .pchip.assumed { background: transparent; border: 1px dashed var(--muted); }
@@ -210,9 +210,36 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .relaxed.expired { border-color: var(--warn); }
 .relaxed.expired .link { margin-left: auto; }
 
-/* Review: the assistant's note about child seats, as a chat message with quick replies */
-.agent-msg { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
-.agent-avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--accent); }
-.agent-body { min-width: 0; max-width: 560px; }
-.agent-bubble { margin: 0; padding: 10px 14px; border-radius: 16px; border-top-left-radius: 4px; background: var(--panel-2); line-height: 1.45; }
-.agent-body .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Trip assistant. On Search, the search line is a long speech bubble (tail at the bottom left,
+   by the spark). When the person starts choosing by hand it shrinks toward the top right into the
+   dock, a small speech bubble pinned to the top right corner; messages pop out of the dock. */
+.ask-bubble { display: grid; grid-template-rows: 1fr; transform-origin: right top;
+  transition: grid-template-rows 0.4s ease, opacity 0.3s ease, transform 0.4s ease, margin 0.4s ease; }
+.ask-bubble > .ask-row { min-height: 0; overflow: hidden; position: relative; background: var(--panel-2);
+  border-radius: 18px 18px 18px 4px; padding: 2px 6px 2px 2px; }
+.ask-bubble { position: relative; }
+.ask-bubble::after { content: ''; position: absolute; left: 10px; bottom: -8px; width: 16px; height: 10px; background: var(--panel-2);
+  clip-path: polygon(0 0, 100% 0, 0 100%); transition: opacity 0.3s ease; } /* the speech bubble's tail */
+.ask-area:not(.docked) .ask-bubble + .parsed { margin-top: 18px; }
+.ask-area.docked .parsed { border-top: 0; margin-top: 0; padding-top: 0; }
+.ask-area.docked .ask-bubble { grid-template-rows: 0fr; opacity: 0; transform: translate(40px, -24px) scale(0.15); margin-bottom: -10px; pointer-events: none; }
+.docked-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.docked-hint .link { display: inline-flex; align-items: center; gap: 6px; }
+.docked-hint .link svg { width: 18px; height: 18px; }
+
+.top { padding-right: 62px; } /* room for the dock at the top of the page */
+.dock { position: fixed; z-index: 60; top: 18px; right: max(16px, calc((100vw - 1320px) / 2 + 16px)); }
+.dock-btn { width: 48px; height: 44px; display: grid; place-items: center; color: var(--accent); background: var(--panel-2);
+  border: 1px solid var(--accent); border-radius: 18px 18px 4px 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  animation: dock-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; position: relative; }
+.dock-btn:hover { background: var(--panel); }
+.dock-btn.news::after { content: ''; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+.dock-pop { position: absolute; top: 54px; right: 0; width: min(360px, calc(100vw - 32px)); padding: 12px 34px 12px 14px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px 4px 16px 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  transform-origin: top right; animation: pop-in 0.3s ease both; }
+.dock-pop p { margin: 0; line-height: 1.45; }
+.dock-pop .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dock-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 4px; }
+.dock-x:hover { color: var(--fg); }
+@keyframes dock-in { from { opacity: 0; transform: scale(0.3) translate(-30px, 20px); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.6); } }
