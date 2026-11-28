@@ -1,4 +1,5 @@
-
+# Run
+`npm run dev`
 
 # Improvements
 
