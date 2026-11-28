@@ -251,9 +251,14 @@ function Backdrop({ mode }) {
   return <path d="M30 104 Q80 86 140 102 T250 98 T330 102" />
 }
 
-export default function IsoScene({ trip, resolved, children }) {
+// allAboard: a bigger car exists (e.g. a live Sixt offer), so nobody waits beside the car.
+// warning: replaces the built-in "no car fits" text.
+export default function IsoScene({ trip, resolved, children, allAboard = false, warning = null }) {
   const { car } = resolved
-  const pack = useMemo(() => packCar(trip, resolved), [trip, resolved])
+  const pack = useMemo(() => {
+    const p = packCar(trip, resolved)
+    return allAboard ? { ...p, overflow: [] } : p
+  }, [trip, resolved, allAboard])
   const mode = trip.mode
   // Where the travel party stands: in a loose group along the road.
   const at = (u, v) => {
@@ -429,10 +434,10 @@ export default function IsoScene({ trip, resolved, children }) {
         <p className="iso-warning" role="status">
           <span className="iso-warning-icon" aria-hidden="true">!</span>
           <span>
-            {left > 0
+            {warning || (left > 0
               ? t('No car fits {people} people. Our largest car seats {seats}.', { people, seats: car.seats })
-              : t('No car fits all of this luggage, even our largest one with a roof box.')}
-            {left > 0 && bagsLeft.length > 0 && ` ${t('The luggage doesn’t all fit either.')}`}
+              : t('No car fits all of this luggage, even our largest one with a roof box.'))}
+            {!warning && left > 0 && bagsLeft.length > 0 && ` ${t('The luggage doesn’t all fit either.')}`}
           </span>
         </p>
       )}

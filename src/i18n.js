@@ -253,6 +253,15 @@ const DE = {
   'about {price} for 1 day': 'etwa {price} für 1 Tag',
   'about {price} a day': 'etwa {price} pro Tag',
   'Each booking needs its own main driver with a valid licence. Start the second booking after this one.': 'Jede Buchung braucht einen eigenen Hauptfahrer mit gültigem Führerschein. Starte die zweite Buchung nach dieser.',
+  'Sixt has no car for {people} people at this branch on these dates.': 'Sixt hat an dieser Filiale zu diesen Daten kein Auto für {people} Personen.',
+  'Sixt has no car for all of this luggage at this branch on these dates.': 'Sixt hat an dieser Filiale zu diesen Daten kein Auto für all dieses Gepäck.',
+  'Checking Sixt for a bigger car…': 'Wir fragen bei Sixt nach einem größeren Auto…',
+  'This branch has a car for all of you: {title} with {seats} seats, from {price} a day.': 'Diese Filiale hat ein Auto für euch alle: {title} mit {seats} Sitzen, ab {price} pro Tag.',
+  'Checking Sixt prices…': 'Wir fragen die Preise bei Sixt ab…',
+  '1 seat': '1 Sitz',
+  '{price} a day, {total} in total': '{price} pro Tag, {total} insgesamt',
+  '{price} a day': '{price} pro Tag',
+  'Prices are rough estimates, because Sixt couldn’t be reached.': 'Die Preise sind grobe Schätzungen, weil Sixt nicht erreichbar war.',
   'This group is too big for two of our cars. Each car is a separate reservation with its own main driver, so you could split the group across several bookings. A Sixt branch can help you plan a larger group.': 'Die Gruppe ist auch für zwei unserer Autos zu groß. Jedes Auto ist eine eigene Reservierung mit eigenem Hauptfahrer, du könntest die Gruppe also auf mehrere Buchungen aufteilen. Eine Sixt-Filiale hilft dir gern bei größeren Gruppen.',
 }
 
