@@ -1,0 +1,4 @@
+# Car images in the Sixt API
+
+- Each offer has one side-view picture in three sizes (350×200, 752×500, 1050×600) under `vehicle_images_v2`. Example: [`…/sideview/user_upload/fleet/png/752x500/peugeot-208-5d-blau-2020.png`](https://www.sixt.com/fileadmin2/files/global/sideview/user_upload/fleet/png/752x500/peugeot-208-5d-blau-2020.png)
+- `CreateBooking` returns a second picture, `vehicle.image`, at 1050×600 and from a different angle: [`…/global/user_upload/fleet/png/1050x600/peugeot-208-5d-blau-2020.png`](https://www.sixt.com/fileadmin2/files/global/user_upload/fleet/png/1050x600/peugeot-208-5d-blau-2020.png) (no `/sideview/` in the path). Pictures are only “or similar”, and hotlinking from sixt.com is untested, so add a placeholder fallback.
