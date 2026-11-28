@@ -242,6 +242,18 @@ const DE = {
   'Option {n} of {total}': 'Option {n} von {total}',
   'Swipe for another car': 'Wischen für ein anderes Auto',
   'Next car': 'Nächstes Auto',
+  // No car fits (NoFitHelp)
+  'Was that a mistake, or would you like help?': 'War das ein Versehen, oder sollen wir dir helfen?',
+  'Undo': 'Rückgängig',
+  'Help me plan': 'Hilf mir planen',
+  'Sixt books one car per reservation, so you could make two bookings:': 'Bei Sixt gilt eine Reservierung für ein Auto. Du könntest zwei Buchungen machen:',
+  'Booking {n}': 'Buchung {n}',
+  'the rest of the luggage': 'das restliche Gepäck',
+  'about {price} for {days} days': 'etwa {price} für {days} Tage',
+  'about {price} for 1 day': 'etwa {price} für 1 Tag',
+  'about {price} a day': 'etwa {price} pro Tag',
+  'Each booking needs its own main driver with a valid licence. Start the second booking after this one.': 'Jede Buchung braucht einen eigenen Hauptfahrer mit gültigem Führerschein. Starte die zweite Buchung nach dieser.',
+  'This group is too big for two of our cars. Each car is a separate reservation with its own main driver, so you could split the group across several bookings. A Sixt branch can help you plan a larger group.': 'Die Gruppe ist auch für zwei unserer Autos zu groß. Jedes Auto ist eine eigene Reservierung mit eigenem Hauptfahrer, du könntest die Gruppe also auf mehrere Buchungen aufteilen. Eine Sixt-Filiale hilft dir gern bei größeren Gruppen.',
 }
 
 export function t(key, vars) {

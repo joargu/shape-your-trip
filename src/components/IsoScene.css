@@ -70,3 +70,11 @@
 /* The "Your trip" panel (TripView.jsx), placed on the Search screen for now. */
 .trip-view { margin-top: 18px; }
 .trip-view .iso { max-width: 760px; width: 100%; margin: 0 auto; }
+/* "No car fits" follow-up (NoFitHelp.jsx): undo, or help planning separate bookings. */
+.nofit-help { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.nofit-help p { margin: 0; }
+.nofit-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.nofit-actions .btn { padding: 8px 14px; }
+.nofit-plan { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
+.nofit-plan ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.nofit-plan li span { display: block; color: var(--muted); }

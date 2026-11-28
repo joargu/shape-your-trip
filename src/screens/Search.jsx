@@ -114,7 +114,7 @@ function Chip({ cls = '', k, children, onRemove, assumed }) {
   )
 }
 
-export default function Search({ text, onText, search, setSearch, want, setWant, trip, resolved, onAdd, onRemove, onFind, loc, locError }) {
+export default function Search({ text, onText, search, setSearch, want, setWant, trip, resolved, onAdd, onRemove, onFind, loc, locError, edit }) {
   useLang()
   const n = needs(trip)
   const A = (k) => search.assumed.has(k)
@@ -210,7 +210,7 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
         </div>
       </div>
 
-      <TripView trip={trip} resolved={resolved} />
+      <TripView trip={trip} resolved={resolved} days={dayCount(search.from, search.to)} onEdit={edit} />
 
       <details className="api"><summary>{t('Show the GetOffers call this search makes')}</summary>
         <pre>{apiArgs ? `GetOffers ${JSON.stringify(apiArgs, null, 2)}${clientSide.length ? `\n\n${t('// Done in the app after the call (GetOffers has no option for it):')}\n// ${clientSide.join(', ')}` : ''}` : t('Waiting for the branch to be resolved (SuggestLocations, then SelectLocation).')}</pre>

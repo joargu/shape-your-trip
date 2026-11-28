@@ -251,7 +251,7 @@ function Backdrop({ mode }) {
   return <path d="M30 104 Q80 86 140 102 T250 98 T330 102" />
 }
 
-export default function IsoScene({ trip, resolved }) {
+export default function IsoScene({ trip, resolved, children }) {
   const { car } = resolved
   const pack = useMemo(() => packCar(trip, resolved), [trip, resolved])
   const mode = trip.mode
@@ -424,7 +424,7 @@ export default function IsoScene({ trip, resolved }) {
 
       </svg>
       {/* Only happens when even the largest car can't take everyone, since the smallest car that
-          fits is always picked automatically. The assistant follows up in the chat. */}
+          fits is always picked automatically. NoFitHelp follows up below it. */}
       {resolved.noCarFits && pack.overflow.length > 0 && (
         <p className="iso-warning" role="status">
           <span className="iso-warning-icon" aria-hidden="true">!</span>
@@ -436,6 +436,8 @@ export default function IsoScene({ trip, resolved }) {
           </span>
         </p>
       )}
+      {/* Follow-up under the warning, e.g. undo or help planning separate bookings (NoFitHelp) */}
+      {resolved.noCarFits && children}
       <div className="iso-swap">
         <span className="iso-count">{t('Option {n} of {total}', { n: option + 1, total: options })}</span>
         <span className="iso-hint">{t('Swipe for another car')}</span>
