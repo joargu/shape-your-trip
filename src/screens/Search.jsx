@@ -141,7 +141,7 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
   return (
     <section className="s-search">
       <div className="hero">
-        <h1>{t('Say where and when. Show us who’s coming.')}</h1>
+        <h1>{t('Rent your car & pay at pickup')}</h1>
         <p className="lede">{t('Type it the way you’d text a friend, then pack the car below. We turn both into a live search you can tweak.')}</p>
       </div>
 
@@ -194,7 +194,7 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
             />
           ) : <div className="map map-empty">{locError ? '' : t('Finding the branch…')}</div>}
           <p className="note">
-            {locError ? <span className="bad-text">{locError}</span> : loc ? <><b>{loc.title}</b>{loc.address ? ` · ${loc.address}` : ''}<br />{hoursNote(loc)}{hoursNote(loc) ? ' · ' : ''}{t('Same branch for return')}</> : t('Looking up the nearest Sixt branch…')}
+            {locError ? <span className="bad-text">{locError}</span> : loc ? <><b>{loc.isBranch ? 'Sixt ' : ''}{loc.title}</b>{loc.address ? ` · ${loc.address}` : ''}<br />{hoursNote(loc)}{hoursNote(loc) ? ' · ' : ''}{t('Same branch for return')}</> : t('Looking up the nearest Sixt branch…')}
           </p>
         </div>
         </div>

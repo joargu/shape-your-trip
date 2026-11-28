@@ -277,3 +277,21 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .brand .logo img { display: block; height: 42px; width: auto; }
 .brand .wordmark { font-family: var(--display); font-weight: 800; font-size: 38px; letter-spacing: 0.06em; color: var(--accent); line-height: 1; }
 .brand .tagline { margin-top: 6px; color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: 0.04em; }
+
+/* Step 2, one big box: trip drawing, car from above and who is coming side by side under the model name */
+.cars-split { grid-template-columns: 1fr; }
+.combo-cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1fr); align-items: stretch; }
+.combo-party { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.combo-party .tray { margin-top: auto; }
+.combo-party .note { margin-bottom: auto; }
+.combo-left, .combo-right { align-self: center; }
+@media (max-width: 1000px) { .combo-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } .combo-party { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .combo-cols { grid-template-columns: 1fr; } }
+.combo-party .tray { grid-template-columns: 1fr; }
+
+/* The reason for the recommended car: a see-through note over the top of its photo */
+.card-media { position: relative; }
+.why.over { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 1; font-size: 12px; line-height: 1.3; background: rgba(22, 21, 19, 0.62); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(3px); color: var(--fg); padding: 6px 9px; }
+.why.over { display: flex; gap: 8px; align-items: flex-start; }
+.why-x { flex: none; cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; color: var(--muted); }
+.why-x:hover { color: var(--fg); }

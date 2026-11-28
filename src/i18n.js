@@ -60,7 +60,7 @@ const DE = {
   'Open 24 hours': 'Rund um die Uhr geöffnet',
   'Open daily {from}–{to}': 'Täglich geöffnet {from}–{to} Uhr',
   'Car rental': 'Autovermietung',
-  'Say where and when. Show us who’s coming.': 'Sag uns wo und wann. Zeig uns, wer mitkommt.',
+  'Rent your car & pay at pickup': 'Auto mieten & bei Abholung bezahlen',
   'Type it the way you’d text a friend, then pack the car below. We turn both into a live search you can tweak.': 'Schreib es, wie du es einem Freund schreiben würdest, und pack dann unten das Auto. Daraus machen wir eine Live-Suche, die du anpassen kannst.',
   'Describe your trip': 'Beschreibe deine Reise',
   'Hybrid SUV at Munich Airport next weekend for 4 people': 'Hybrid-SUV am Flughafen München nächstes Wochenende für 4 Personen',
@@ -243,6 +243,7 @@ const DE = {
   'Previous month': 'Vorheriger Monat',
   'Next month': 'Nächster Monat',
   'Rent your car': 'Auto mieten',
+  'Close': 'Schließen',
   // Parse defaults
   'Search results come from Sixt in English.': 'Die Ergebnisse von Sixt sind auf Englisch.',
   // Your trip drawing (TripView, IsoScene)

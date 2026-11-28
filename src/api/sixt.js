@@ -47,6 +47,7 @@ export async function resolveLocation(query) {
       lat: sel.position?.latitude,
       lng: sel.position?.longitude,
       hours: first.opening_hours,
+      isBranch: first.is_sixt_branch === true,
     }
   })()
   locCache.set(key, p)

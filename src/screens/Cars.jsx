@@ -33,6 +33,7 @@ function why(o, list, n) {
 export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTrip, notice, onDismiss, search, trip, want, setWant, onPick, onEdit }) {
   const [state, setState] = useState({ status: 'loading', result: null, error: '' })
   const [more, setMore] = useState(false)
+  const [whyClosed, setWhyClosed] = useState(false)
   const splitRef = useRef(null)
   const baseRef = useRef(null)
   const n = needs(trip)
@@ -65,6 +66,23 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
 
   const { result } = state
   const list = result?.offers || []
+
+  // Only whole rows are shown while more cars can still be loaded, so the last row is never half empty.
+  // The leftover cars wait and show up together with the next batch. Once everything is loaded, all are shown.
+  const gridRef = useRef(null)
+  const [cols, setCols] = useState(1)
+  const hasList = list.length > 0
+  useEffect(() => {
+    const el = gridRef.current
+    if (!el) return undefined
+    const measure = () => setCols(Math.max(1, getComputedStyle(el).gridTemplateColumns.split(' ').length))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [hasList])
+  const fullRows = result?.canMore ? Math.floor(list.length / cols) * cols : list.length
+  const visible = fullRows > 0 ? list.slice(0, fullRows) : list
   const dropped = result?.dropped || []
   const rx = useMemo(() => {
     if (!dropped.length) return null
@@ -89,7 +107,7 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
             <span>{dayWord(days)}</span><span>{plural(n.pax, '1 person', '{n} people')}</span>
           </div>
         </div>
-        <button type="button" className="btn ghost" onClick={onEdit}>{t('Edit search')}</button>
+        {pickedOffer && !live.resolved?.noCarFits && <button type="button" className="btn" onClick={() => onPick(pickedOffer)}>{t('Choose this car')} <span aria-hidden="true">→</span></button>}
       </div>
 
       {notice && <div className="relaxed expired" role="alert"><Info /><div>{notice}</div><button type="button" className="link" onClick={onDismiss}>{t('Dismiss')}</button></div>}
@@ -110,18 +128,13 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
               <Scene trip={trip} resolved={shown} onAdd={onAdd} onRemove={onRemove} />
               <p className="hint">{t('Drag items into the car or use + and −. Click anything in the car to take it out.')}</p>
             </div>
+          <div className="combo-party">
+            <h3>{t('Who and what is coming')}</h3>
+            <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
+            <p className="note">{n.bags ? t('We’ll look for cars with {pax}+ seats and room for {bags}+ bags.', { pax: n.pax, bags: n.bags }) : t('We’ll look for cars with {pax}+ seats.', { pax: n.pax })}</p>
+          </div>
           </div>
         </div>
-
-        <div className="panel-box party-panel">
-          <h3>{t('Who and what is coming')}</h3>
-          <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
-          <p className="note">{n.bags ? t('We’ll look for cars with {pax}+ seats and room for {bags}+ bags.', { pax: n.pax, bags: n.bags }) : t('We’ll look for cars with {pax}+ seats.', { pax: n.pax })}</p>
-        </div>
-      </div>
-
-      <div className="trip-actions">
-        {pickedOffer && !live.resolved?.noCarFits && <button type="button" className="btn" onClick={() => onPick(pickedOffer)}>{t('Choose this car')} <span aria-hidden="true">→</span></button>}
       </div>
 
       <div className="chips" role="group" aria-label={t('Quick filters')}>
@@ -132,7 +145,7 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
         ))}
       </div>
 
-      {state.status === 'ok' && <div className="count">{t('{n} of {total} offers shown', { n: list.length, total: result.total })}</div>}
+      {state.status === 'ok' && <div className="count">{t('{n} of {total} offers shown', { n: visible.length, total: result.total })}</div>}
       {rx && <div className="relaxed" role="status"><Info /><div>{t('No car matches all of')} <b>{rx.all}</b>. {t('These are the closest matches without')} <b>{rx.dropped}</b>.</div></div>}
 
       {state.status === 'error' && (
@@ -142,22 +155,31 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
       {state.status === 'ok' && !list.length && <div className="empty">{t('No cars available for this search. Try other dates or a different branch.')}</div>}
 
       {list.length > 0 && (
-        <div className={`cards ${state.status === 'loading' ? 'stale' : ''}`}>
-          {list.map((o, i) => (
+        <div ref={gridRef} className={`cards ${state.status === 'loading' ? 'stale' : ''}`}>
+          {visible.map((o, i) => (
             <button key={o.offer_id} type="button" className={`card ${i === 0 ? 'top-pick' : ''} ${o.offer_id === pickedId ? 'current' : ''}`} onClick={() => { if (live.select) { live.select(o); splitRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } else onPick(o) }} aria-pressed={o.offer_id === pickedId} aria-label={t('Show {title} in your trip', { title: o.title })}>
               <div className="badges">
                 {i === 0 && <span className="badge pick">{t('Best match')}</span>}
                 {o.is_electric && <span className="badge ev">{t('Electric')}</span>}
                 {o.is_hybrid && <span className="badge ev">{t('Hybrid')}</span>}
               </div>
-              <CarImage offer={o} />
+              <div className="card-media">
+                <CarImage offer={o} />
+                {i === 0 && !whyClosed && (
+                  <div className="why over">
+                    <span><b>{t('Why this car?')}</b> {why(o, list, n)}</span>
+                    <span role="button" tabIndex={0} className="why-x" aria-label={t('Close')}
+                      onClick={(e) => { e.stopPropagation(); setWhyClosed(true) }}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setWhyClosed(true) } }}>×</span>
+                  </div>
+                )}
+              </div>
               <h3>{o.title}</h3>
               <div className="sub">{o.subtitle}</div>
               <div className="specs">
                 <span><Seat />{o.passengers_count}</span><span><Bag />{o.bags_count}</span>
                 <span><Gear />{o.transmission_display}</span>{o.is_electric && <span><Bolt />{t('Electric')}</span>}
               </div>
-              {i === 0 && <div className="why"><b>{t('Why this car?')}</b> {why(o, list, n)}</div>}
               <div className="price-row">
                 <div className="ppd">{fmt(perDay(o))}<small> {t('/day')}</small></div>
                 <div className="tot">{t('{price} total', { price: fmt(totalOf(o)) })}<br />{t('{days}, taxes incl.', { days: dayWord(days) })}</div>
