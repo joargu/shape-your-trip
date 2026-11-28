@@ -80,7 +80,7 @@ function Person({ x, y, child, driver, seat, onClick }) {
       {child && seat && seat !== 'none' && (
         <g>
           <rect x={-27} y={-24} width={50} height={48} rx={10} className="cseat" />
-          <text x={-2} y={36} className="tiny accent" textAnchor="middle">{seat}</text>
+          <text x={-2} y={36} transform="rotate(-90 -2 36)" className="tiny accent" textAnchor="middle">{seat}</text>
         </g>
       )}
       <ellipse cx={-4 * s} cy={0} rx={13 * s} ry={20 * s} className="shoulders" />
@@ -113,7 +113,7 @@ function Bag({ x, y, w, h, kind, onClick, bad }) {
           <rect x={x + w / 2 - 9} y={y + 7} width={18} height={4} rx={2} className="handle" />
         </g>
       )}
-      {w >= 64 && <text x={x + w / 2} y={y + h - 9} className="tiny" textAnchor="middle">{label}</text>}
+      {w >= 64 && <text x={x + w / 2} y={y + h / 2 + 4} transform={`rotate(-90 ${x + w / 2} ${y + h / 2 + 4})`} className="tiny" textAnchor="middle">{label}</text>}
     </g>
   )
 }
@@ -167,7 +167,8 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => { e.preventDefault(); setDragOver(false); const k = e.dataTransfer.getData('text/plain'); if (k) onAdd(k) }}
     >
-      <svg viewBox={`0 0 ${VB_W} ${VB_H}`} role="img" aria-label={`${car.name} seen from above with your passengers and luggage`}>
+      <svg viewBox={`0 0 ${VB_H} ${VB_W}`} role="img" aria-label={`${car.name} seen from above, front at the bottom, with your passengers and luggage`}>
+        <g transform={`translate(${VB_H} 0) rotate(90)`}>
         {trip.mode === 'winter' && flakes.map((f, i) => <circle key={i} cx={f.x} cy={f.y} r={f.r} className="flake" />)}
         {trip.mode === 'beach' && <circle cx={VB_W - 46} cy={46} r={26} className="sun" />}
 
@@ -175,7 +176,6 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
         {roofBox && (
           <g>
             <rect x={roofX} y={roofY} width={roofW} height={roofH} rx={22} className="roofbox" />
-            <text x={roofX + 14} y={roofY - 5} className="tiny accent">ROOF BOX</text>
             {trip.skis > 0 && Array.from({ length: Math.min(trip.skis, 4) }, (_, i) => (
               <rect key={i} x={roofX + 14} y={roofY + 10 + i * 11} width={roofW - 28 - (model.roof.placed.length ? 50 : 0)} height={5} rx={2.5} className="ski" />
             ))}
@@ -184,14 +184,12 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
             ))}
           </g>
         )}
-        {!roofBox && <text x={x0} y={BODY_Y - 14} className="tiny muted">{car.name.toUpperCase()} · {car.example}</text>}
 
         {/* Body */}
         <rect x={x0} y={BODY_Y} width={bodyW} height={BODY_H} rx={58} className="body" />
         <rect x={model.cabinStart - 6} y={BODY_Y + 8} width={model.cabinEnd - model.cabinStart + 12} height={BODY_H - 16} rx={24} className="cabin" />
         <path d={`M ${model.cabinEnd + 10} ${BODY_Y + 22} Q ${model.cabinEnd + 34} ${BODY_Y + BODY_H / 2} ${model.cabinEnd + 10} ${BODY_Y + BODY_H - 22}`} className="windscreen" />
         <rect x={trunkX - 4} y={trunkY - 4} width={trunkW + 8} height={trunkH + 8} rx={18} className="trunk" />
-        <text x={trunkX + 6} y={BODY_Y + BODY_H + 18} className="tiny muted">TRUNK {fit.need > fit.cap ? `· ${fit.need}/${fit.cap} slots` : `· ${Math.min(fit.need, car.trunk)}/${car.trunk} slots`}</text>
 
         {/* Empty trunk slots */}
         {Array.from({ length: car.trunk }, (_, i) => {
@@ -217,7 +215,6 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
         {/* Things that don't fit */}
         {overflow.length > 0 && (
           <g>
-            <text x={x0} y={VB_H - 44} className="tiny bad-text">DOESN'T FIT</text>
             {overflow.map((o, i) => (
               o.kind === 'adult' || o.kind === 'child'
                 ? <Person key={i} x={x0 + 24 + i * 52} y={VB_H - 24} child={o.kind === 'child'} onClick={() => onRemove(o.kind, o.idx)} />
@@ -225,6 +222,13 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
             ))}
           </g>
         )}
+        </g>
+        {/* Labels live outside the rotated group so they stay readable */}
+        <text x={VB_H / 2} y={x0 - 10} textAnchor="middle" className="tiny muted">
+          TRUNK {fit.need > fit.cap ? `· ${fit.need}/${fit.cap} slots` : `· ${Math.min(fit.need, car.trunk)}/${car.trunk} slots`}
+        </text>
+        {roofBox && <text x={VB_H - roofY} y={roofX - 6} textAnchor="end" className="tiny accent">ROOF BOX</text>}
+        {overflow.length > 0 && <text x={8} y={x0 - 10} className="tiny bad-text">DOESN'T FIT</text>}
       </svg>
       {dragOver && <div className="drop-hint">Drop to pack it</div>}
     </div>

@@ -193,3 +193,18 @@ button:disabled { cursor: default; opacity: 0.35; }
 .book:hover { filter: brightness(1.08); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Starter page: people and luggage next to the live top-down car */
+.start { display: flex; flex-direction: column; gap: 18px; }
+.start-title { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 4.4vw, 46px); text-transform: uppercase; line-height: 1; margin: 6px 0 0; max-width: 18ch; }
+.start-lede { color: var(--muted); max-width: 56ch; margin: 8px 0 0; }
+.start-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.start-side { display: flex; flex-direction: column; gap: 12px; }
+.panel-box { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.start-result-line { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.start-result-line b { font-family: var(--display); font-size: 26px; }
+.start-result-line small { font-family: var(--body); font-weight: 400; color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) { .start-grid { grid-template-columns: 1fr; } }
+
+/* Top-down car is drawn upright: rear at the top, front at the bottom */
+.scene svg { max-height: min(72vh, 760px); margin: 0 auto; }
