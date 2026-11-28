@@ -229,6 +229,19 @@ const DE = {
   'Dismiss': 'Schließen',
   // Parse defaults
   'Search results come from Sixt in English.': 'Die Ergebnisse von Sixt sind auf Englisch.',
+  // Your trip drawing (TripView, IsoScene)
+  'Your trip': 'Deine Reise',
+  'Your trip to {place}': 'Deine Reise nach {place}',
+  'the car with 1 traveller': 'das Auto mit 1 Person',
+  'the car with {n} travellers': 'das Auto mit {n} Personen',
+  ', {n} without a seat': ', {n} ohne Sitzplatz',
+  'car photo': 'Autofoto',
+  'No car fits {people} people. Our largest car seats {seats}.': 'Kein Auto hat Platz für {people} Personen. Unser größtes hat {seats} Sitze.',
+  'No car fits all of this luggage, even our largest one with a roof box.': 'Kein Auto fasst all dieses Gepäck, auch nicht unser größtes mit Dachbox.',
+  'The luggage doesn’t all fit either.': 'Auch das Gepäck passt nicht ganz hinein.',
+  'Option {n} of {total}': 'Option {n} von {total}',
+  'Swipe for another car': 'Wischen für ein anderes Auto',
+  'Next car': 'Nächstes Auto',
 }
 
 export function t(key, vars) {

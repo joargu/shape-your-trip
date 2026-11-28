@@ -3,6 +3,7 @@ import { StickFigure } from './StickFigure.jsx'
 import { packCar } from './Scene.jsx'
 import { CITIES } from '../trip/catalog.js'
 import './IsoScene.css'
+import { t, plural } from '../i18n.js'
 
 // "Your trip" view, drawn like a doodle: light ink lines straight on the page, no
 // background, every line simply ending. Colour accents are few: a yellow sun and
@@ -316,7 +317,7 @@ export default function IsoScene({ trip, resolved }) {
     : (
       <g>
         <path d={`M${foot.map((p) => p.join(' ')).join(' L')} Z`} fill="none" stroke={SOFT} strokeWidth={1.5} strokeDasharray="5 5" />
-        <text x={carX} y={carY + 4} textAnchor="middle" className="iso-note">car photo</text>
+        <text x={carX} y={carY + 4} textAnchor="middle" className="iso-note">{t('car photo')}</text>
       </g>
     )
 
@@ -341,7 +342,7 @@ export default function IsoScene({ trip, resolved }) {
 
   return (
     <div className="iso" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { startX.current = null }}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Your trip${place ? ` to ${place}` : ''}: the car with ${people} ${people === 1 ? 'traveller' : 'travellers'}${left ? `, ${left} without a seat` : ''}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${place ? t('Your trip to {place}', { place }) : t('Your trip')}: ${plural(people, 'the car with 1 traveller', 'the car with {n} travellers')}${left ? t(', {n} without a seat', { n: left }) : ''}`}>
         <defs>
           <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
             <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" />
@@ -429,16 +430,16 @@ export default function IsoScene({ trip, resolved }) {
           <span className="iso-warning-icon" aria-hidden="true">!</span>
           <span>
             {left > 0
-              ? `No car fits ${people} people. Our largest car seats ${car.seats}.`
-              : 'No car fits all of this luggage, even our largest one with a roof box.'}
-            {left > 0 && bagsLeft.length > 0 && ' The luggage doesn\'t all fit either.'}
+              ? t('No car fits {people} people. Our largest car seats {seats}.', { people, seats: car.seats })
+              : t('No car fits all of this luggage, even our largest one with a roof box.')}
+            {left > 0 && bagsLeft.length > 0 && ` ${t('The luggage doesn’t all fit either.')}`}
           </span>
         </p>
       )}
       <div className="iso-swap">
-        <span className="iso-count">Option {option + 1} of {options}</span>
-        <span className="iso-hint">Swipe for another car</span>
-        <button type="button" className="iso-next" onClick={nextCar} disabled={!!swap}>Next car →</button>
+        <span className="iso-count">{t('Option {n} of {total}', { n: option + 1, total: options })}</span>
+        <span className="iso-hint">{t('Swipe for another car')}</span>
+        <button type="button" className="iso-next" onClick={nextCar} disabled={!!swap}>{t('Next car')} →</button>
       </div>
     </div>
   )
