@@ -113,6 +113,10 @@ export const setProtection = (bookingId, packageId) =>
 export const setAddon = (bookingId, chargeCode, quantity) =>
   callTool('ConfigureAddOns', { booking_id: bookingId, product_options: [{ charge_code: chargeCode, quantity }], language: getLang() })
 
+// Several extras in one round trip: [{ code, qty }].
+export const setAddons = (bookingId, list) =>
+  callTool('ConfigureAddOns', { booking_id: bookingId, product_options: list.map((x) => ({ charge_code: x.code, quantity: x.qty })), language: getLang() })
+
 export const setDriver = (bookingId, d) =>
   callTool('ConfigureDriver', {
     booking_id: bookingId,

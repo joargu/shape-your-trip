@@ -18,6 +18,7 @@ export const initialTrip = {
   luggage: { large: 1, carry: 1 },
   skis: 0, // pairs of skis or snowboards
   dog: false,
+  ownSeats: false, // answered 'Will you be bringing your own seats?' with yes (Review)
   carOverride: null, // car id the customer picked by hand, otherwise automatic
   kmChoice: null, // null = follow recommendation, true/false = customer's choice
   flex: false,

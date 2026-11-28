@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import CarImage from '../components/CarImage.jsx'
-import { Chevron } from '../components/Icons.jsx'
+import { Chevron, Spark } from '../components/Icons.jsx'
 import {
   money, parsePriceLabel, createBooking, loadOptions, getSummary,
-  setMileage, setProtection, setAddon, setDriver, confirmBooking, isExpiry,
+  setMileage, setProtection, setAddon, setAddons, setDriver, confirmBooking, isExpiry,
 } from '../api/sixt.js'
 import { parseIso } from '../search/parse.js'
 import { t, plural, useLang, eur, niceDate } from '../i18n.js'
-import { childrenBySeat, seatKindOf } from '../trip/childSeats.js'
+import { childrenBySeat, seatKindOf, seatPlan, groupOf } from '../trip/childSeats.js'
 import { tripReason } from '../trip/destination.js'
 
 const nice = (s) => niceDate(parseIso(s))
@@ -86,7 +86,7 @@ function Opt({ type, name, checked, onChange, title, desc, price, tag, disabled 
 }
 
 // "Your booking overview": what is always included, then what was chosen, by category with prices.
-function Overview({ mile, prot, protId, addons, info, days }) {
+function Overview({ mile, prot, protId, addons, info, days, why }) {
   const std = [t('Liability insurance'), t('24/7 roadside assistance'), t('Winter-ready tyres')]
   const extra = mile?.extra_mileage_cost ? parsePriceLabel(mile.extra_mileage_cost).amount : null
   const km = !mile ? null : extra != null
@@ -123,7 +123,7 @@ function Overview({ mile, prot, protId, addons, info, days }) {
       items: chosen.map((a) => {
         // the live label of a selected extra is the price actually charged; fall back to the first-seen one
         const pr = parsePriceLabel(a.price_label || info[a.charge_code]?.price_label)
-        return priced(nameOf(a), pr.amount, pr.per, qtyOf(a))
+        return priced(nameOf(a), pr.amount, pr.per, qtyOf(a), why?.(a) || '')
       }),
     })
   }
@@ -196,7 +196,8 @@ function Extra({ a, info, qty, busy, suggested, onQty }) {
   )
 }
 
-export default function Review({ offer, search, trip, want, loc, onBack, onDone, onExpired }) {
+// onTrip: saves answers that should outlast this booking (e.g. bringing your own child seats).
+export default function Review({ offer, search, trip, want, loc, onTrip, onBack, onDone, onExpired }) {
   const lang = useLang()
   const langRef = useRef(lang)
   const [cur, setCur] = useState(offer)
@@ -214,6 +215,9 @@ export default function Review({ offer, search, trip, want, loc, onBack, onDone,
   const curRef = useRef(offer)
   const bumpRef = useRef(null)
   const info = useRef({}) // first-seen texts per extra: a selected extra comes back without its description
+  // Child seats added for the children ([{ code, qty, kind }]) and whether the question about them was answered.
+  const [seats, setSeats] = useState([])
+  const [seatsKept, setSeatsKept] = useState(false)
 
   const say = (msg) => { setToast(msg); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 5200) }
   const days = Math.max(1, Math.round((parseIso(search.to) - parseIso(search.from)) / 864e5))
@@ -229,8 +233,19 @@ export default function Review({ offer, search, trip, want, loc, onBack, onDone,
     const b = await createBooking(o)
     idRef.current = b.booking_id
     holdEnd.current = Date.now() + 59 * 60e3
-    const opts = await loadOptions(b.booking_id)
+    let opts = await loadOptions(b.booking_id)
     remember(opts.addons)
+    // Children on board: add their seats right away (unless they bring their own). Asked about below.
+    const plan = trip.ownSeats ? [] : seatPlan(opts.addons, trip.children)
+    if (plan.length) {
+      try {
+        const r = await setAddons(b.booking_id, plan)
+        remember(r.addons)
+        opts = { ...opts, addons: r.addons ?? opts.addons }
+        for (const x of plan) choices.current.addons[x.code] = x.qty
+        setSeats(plan)
+      } catch (e) { if (isExpiry(e)) throw e /* otherwise leave them out; they can still be added in Extras */ }
+    }
     const summary = await getSummary(b.booking_id)
     setSt((s) => ({ ...s, ...opts, summary, total: money(summary.total_price) ?? money(b.total_price), phase: 'ready', busy: false, error: '' }))
   }
@@ -298,6 +313,26 @@ export default function Review({ offer, search, trip, want, loc, onBack, onDone,
   const pickMileage = (plan) => act((id) => setMileage(id, plan), () => { choices.current.mileage = st.mileage.find((m) => m.plan_number === plan)?.title ?? null })
   const pickProtection = (pid) => act((id) => setProtection(id, pid), () => { choices.current.protection = pid })
   const setExtra = (code, qty) => act((id) => setAddon(id, code, qty), () => { choices.current.addons[code] = qty })
+  // "Will you be bringing your own seats?" Yes: take the added seats out. Changing your mind adds them again.
+  const ownSeats = () => {
+    const off = seats.map((x) => ({ ...x, qty: 0 }))
+    act((id) => setAddons(id, off), () => { for (const x of off) choices.current.addons[x.code] = 0 })
+    onTrip?.({ ownSeats: true }); setSeats([])
+  }
+  const rentSeats = () => {
+    const plan = seatPlan(st.addons.map((a) => ({ ...a, ...info.current[a.charge_code] })), trip.children)
+    if (!plan.length) return
+    act((id) => setAddons(id, plan), () => { for (const x of plan) choices.current.addons[x.code] = x.qty })
+    onTrip?.({ ownSeats: false }); setSeats(plan); setSeatsKept(true)
+  }
+  const seatTitle = (code) => info.current[code]?.title || code
+  // Why an extra is in the booking, for the overview: added for the children, or what the trip points to.
+  const whyExtra = (a) => {
+    const kind = KIDS.includes(a.charge_code) ? seatKindOf({ ...a, ...info.current[a.charge_code] }) : null
+    const n = kind ? childrenBySeat(trip.children)[kind] : 0
+    if (n) return `${n > 1 ? t('Added for your {n} children', { n }) : t('Added for your child')} (${t(groupOf(kind).label)})`
+    return tripReason(a.charge_code, { trip, search, loc }, t)
+  }
   const simulateExpiry = () => { idRef.current = 'expired-draft'; const sel = st.mileage.find((m) => m.is_selected)?.plan_number || '1'; pickMileage(sel) }
 
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }))
@@ -368,6 +403,30 @@ export default function Review({ offer, search, trip, want, loc, onBack, onDone,
 
           {loading ? <div className="sec skeleton" style={{ height: 180 }} /> : (
             <>
+              {/* The assistant says it added seats for the children; answering is optional. Ignored = kept. */}
+              {trip.children.length > 0 && (trip.ownSeats || (seats.length > 0 && !seatsKept)) && (
+                <div className="agent-msg" role="status" aria-label={t('Child seats')}>
+                  <span className="agent-avatar" aria-hidden="true"><Spark /></span>
+                  <div className="agent-body">
+                    <p className="agent-bubble">
+                      {trip.ownSeats
+                        ? t('Done: no child seats in the booking, since you’re bringing your own.')
+                        : t('I’ve added seats for the children: {seats}. If you’ll be bringing your own and want them removed, let me know.', { seats: seats.map((x) => `${x.qty}× ${seatTitle(x.code)}`).join(', ') })}
+                    </p>
+                    <div className="chips">
+                      {trip.ownSeats
+                        ? <button type="button" className="chip" disabled={st.busy} onClick={rentSeats}>{t('Add Sixt seats after all')}</button>
+                        : (
+                          <>
+                            <button type="button" className="chip" disabled={st.busy} onClick={ownSeats}>{t('Remove them, we’re bringing our own')}</button>
+                            <button type="button" className="chip" disabled={st.busy} onClick={() => setSeatsKept(true)}>{t('Keep them')}</button>
+                          </>
+                        )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <Section title={t('Mileage')} open={open.mileage} onToggle={() => toggle('mileage')}
                 cur={mile ? `${mile.title}${mile.price_label ? ` · ${deltaLabel(mile.price_label)}` : t(' · included')}` : '…'}>
                 {st.mileage.map((m) => (
@@ -422,7 +481,7 @@ export default function Review({ offer, search, trip, want, loc, onBack, onDone,
         </div>
 
         <aside className="panel aside">
-          {!loading && <Overview mile={mile} prot={prot} protId={protId} addons={st.addons} info={info.current} days={days} />}
+          {!loading && <Overview mile={mile} prot={prot} protId={protId} addons={st.addons} info={info.current} days={days} why={whyExtra} />}
           <h3>{t('Price breakdown')}</h3>
           <div className={`lines ${st.busy ? 'stale' : ''}`}>
             {loading && <div className="muted"><span>{t('Creating your booking…')}</span></div>}

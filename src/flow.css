@@ -209,3 +209,10 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .overview small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .relaxed.expired { border-color: var(--warn); }
 .relaxed.expired .link { margin-left: auto; }
+
+/* Review: the assistant's note about child seats, as a chat message with quick replies */
+.agent-msg { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
+.agent-avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--accent); }
+.agent-body { min-width: 0; max-width: 560px; }
+.agent-bubble { margin: 0; padding: 10px 14px; border-radius: 16px; border-top-left-radius: 4px; background: var(--panel-2); line-height: 1.45; }
+.agent-body .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

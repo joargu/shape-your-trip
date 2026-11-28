@@ -272,6 +272,13 @@ const DE = {
   'For your dog': 'Für deinen Hund', 'For your skis': 'Für deine Ski',
   'For your trip to {place}': 'Für deine Reise nach {place}', 'For mountain roads in winter': 'Für Bergstraßen im Winter',
   'If someone else drives too': 'Falls noch jemand fährt',
+  // Child seats on Review
+  'Child seats': 'Kindersitze',
+  'I’ve added seats for the children: {seats}. If you’ll be bringing your own and want them removed, let me know.': 'Ich habe Sitze für die Kinder hinzugefügt: {seats}. Wenn du eigene mitbringst und sie entfernt haben möchtest, sag Bescheid.',
+  'Remove them, we’re bringing our own': 'Entfernen, wir bringen eigene mit', 'Keep them': 'Behalten',
+  'Done: no child seats in the booking, since you’re bringing your own.': 'Erledigt: keine Kindersitze in der Buchung, da du eigene mitbringst.',
+  'Add Sixt seats after all': 'Doch Sixt-Sitze buchen',
+  'Added for your child': 'Für dein Kind hinzugefügt', 'Added for your {n} children': 'Für deine {n} Kinder hinzugefügt',
 }
 
 export function t(key, vars) {

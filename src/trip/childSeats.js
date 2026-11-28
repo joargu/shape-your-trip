@@ -28,3 +28,19 @@ export function seatKindOf(addon) {
   if (/child seat|kindersitz|toddler/.test(text)) return 'toddler'
   return CODES[addon.charge_code] || null
 }
+
+// The Sixt seats the children need: [{ code, qty, kind }] for the extras this booking offers,
+// one seat per child in each age group, capped at what Sixt allows per booking.
+export function seatPlan(addons, children) {
+  const need = childrenBySeat(children || [])
+  const plan = []
+  for (const kind of ['baby', 'toddler', 'booster']) {
+    if (!need[kind]) continue
+    // only seats: Sixt's seat codes, or an extra whose name says seat / Sitz
+    const a = (addons || []).find((x) => (CODES[x.charge_code] || /seat|sitz/i.test(x.title || x.name || '')) && seatKindOf(x) === kind)
+    if (a) plan.push({ code: a.charge_code, qty: Math.min(need[kind], a.max_quantity || 3), kind })
+  }
+  return plan
+}
+
+export const groupOf = (kind) => AGE_GROUPS.find((g) => g.seat === kind)
