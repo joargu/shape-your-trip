@@ -69,7 +69,7 @@ button:disabled { cursor: default; opacity: 0.35; }
 .fit-pill.ok { background: rgba(60, 207, 142, 0.12); color: var(--good); }
 .fit-pill.bad { background: rgba(255, 90, 90, 0.12); color: var(--bad); }
 
-.scene { position: relative; border-radius: 14px; background: var(--panel-2); overflow: hidden; border: 1px dashed transparent; transition: border-color 0.15s; }
+.scene { position: relative; border-radius: 14px; background: none; overflow: hidden; border: 1px dashed transparent; transition: border-color 0.15s; }
 .scene.drag-over { border-color: var(--accent); }
 .scene.mode-winter { background: linear-gradient(180deg, #1b2027, #1a1d21); }
 .scene.mode-beach { background: linear-gradient(180deg, #24201a, #1f1c18); }
@@ -78,23 +78,23 @@ button:disabled { cursor: default; opacity: 0.35; }
 
 .scene { --ink: #ece7df; } /* the landscape's pencil colour */
 .scene .body { fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linejoin: round; }
-.scene .cabin { fill: rgba(236, 231, 223, 0.03); stroke: none; }
+.scene .cabin { fill: none; stroke: none; }
 .scene .trunk { fill: none; stroke: var(--ink); stroke-opacity: 0.45; stroke-width: 2; stroke-dasharray: 6 6; }
 .scene .windscreen { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-.scene .seat { fill: none; stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 2.2; }
-.scene .slot { fill: none; stroke: var(--ink); stroke-opacity: 0.25; stroke-width: 1.6; stroke-dasharray: 4 5; }
+.scene .seat { fill: #2c2a26; stroke: none; }
+.scene .slot { fill: #2c2a26; stroke: none; }
 .scene .shoulders { fill: #8f8880; }
 .scene .head { fill: var(--fg); }
 .scene .wheel { fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; }
 .scene .cseat { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
-.scene .bag { fill: var(--panel-2); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
-.scene .bag.small { fill: var(--panel-2); }
-.scene .bag.ghost { fill: var(--panel-2); stroke-opacity: 0.6; }
-.scene .bag.dog { fill: var(--panel-2); }
+.scene .bag { fill: var(--panel); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.scene .bag.small { fill: var(--panel); }
+.scene .bag.ghost { fill: var(--panel); stroke-opacity: 0.6; }
+.scene .bag.dog { fill: var(--panel); }
 .scene .bag.bad { fill: rgba(255, 90, 90, 0.12); stroke: var(--bad); stroke-dasharray: 4 3; }
-.scene .dog-fill { fill: var(--panel-2); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.scene .dog-fill { fill: var(--panel); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 .scene .dog-tube-out { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
-.scene .dog-tube-in { fill: none; stroke: var(--panel-2); stroke-linecap: round; stroke-linejoin: round; }
+.scene .dog-tube-in { fill: none; stroke: var(--panel); stroke-linecap: round; stroke-linejoin: round; }
 .scene .dog-ear { fill: #a9865f; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 .scene .dog-nose { fill: var(--ink); }
 .scene .handle { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }

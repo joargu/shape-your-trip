@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BackButton from '../components/BackButton.jsx'
 import CarImage from '../components/CarImage.jsx'
-import Scene from '../components/Scene.jsx'
+import Scene, { packCar } from '../components/Scene.jsx'
+import { MAX_WAITING, MAX_BAGS_LEFT } from '../components/IsoScene.jsx'
 import { PackingTray } from '../components/Controls.jsx'
 import TripView from '../components/TripView.jsx'
 import { useLiveCar } from '../trip/liveCar.js'
+import { fitCheck } from '../trip/engine.js'
 import { Seat, Bag, Gear, Bolt, Info } from '../components/Icons.jsx'
 import { resolveLocation, perDay, totalOf } from '../api/sixt.js'
 import { findOffers, loadMore, needs } from '../search/offers.js'
@@ -30,6 +32,10 @@ function why(o, list, n) {
   return t('Best value for space: {bags} bags for {price} a day.', { bags: o.bags_count, price: fmt(perDay(o)) })
 }
 
+// The biggest car Sixt rents: 9 seats, a big trunk and a roof box. Used to judge how much can never
+// fit when Sixt hasn't answered yet.
+const LARGEST_CAR = { id: 'largest', name: 'Largest car', seats: 9, trunk: 16, length: 1, throughLoad: true, minAge: 18 }
+
 export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTrip, notice, onDismiss, search, trip, want, setWant, onPick, onEdit }) {
   const [state, setState] = useState({ status: 'loading', result: null, error: '' })
   const [more, setMore] = useState(false)
@@ -44,6 +50,26 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
   const pickedOffer = live.state === 'live' ? live.resolved?.car?.offer : null
   const pickedId = pickedOffer?.offer_id
   const shown = live.resolved
+
+  // What doesn't fit waits beside the car in the picture. Stop adding more people or bags once the
+  // picture is full, whether from the + buttons or by dragging into the car.
+  // While a new answer is loading, the car on screen can be an older, smaller one. So measure against
+  // the last car Sixt said was its biggest (nothing fit), or else the biggest car Sixt rents at all.
+  const biggest = useRef(null)
+  const settled = live.state !== 'loading'
+  if (settled) biggest.current = shown?.noCarFits || live.state === 'offline' ? shown : null
+  const full = useMemo(() => {
+    const measure = settled ? shown : biggest.current || { car: LARGEST_CAR, roofBox: true, fit: fitCheck(LARGEST_CAR, trip, true) }
+    if (!measure) return { people: false, bags: false }
+    const left = packCar(trip, measure).overflow
+    const people = left.filter((o) => o.kind === 'adult' || o.kind === 'child').length
+    return { people: people >= MAX_WAITING, bags: left.length - people >= MAX_BAGS_LEFT }
+  }, [trip, shown, settled])
+  const add = (kind, seat) => {
+    if (full.people && (kind === 'adult' || kind === 'child')) return
+    if (full.bags && (kind === 'large' || kind === 'carry' || kind === 'skis' || kind === 'dog')) return
+    onAdd(kind, seat)
+  }
   const key = JSON.stringify([search.place, search.from, search.to, search.time, n, want, lang])
 
   useEffect(() => {
@@ -125,12 +151,12 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
             </div>
             <div className="combo-right">
               <div className="eyebrow">{t('Your car, seen from above')}</div>
-              <Scene trip={trip} resolved={shown} onAdd={onAdd} onRemove={onRemove} />
+              <Scene trip={trip} resolved={shown} onAdd={add} onRemove={onRemove} />
               <p className="hint">{t('Drag items into the car or use + and −. Click anything in the car to take it out.')}</p>
             </div>
           <div className="combo-party">
             <h3>{t('Who and what is coming')}</h3>
-            <PackingTray trip={trip} onAdd={onAdd} onRemove={onRemove} />
+            <PackingTray trip={trip} onAdd={add} onRemove={onRemove} full={full} />
             <p className="note">{n.bags ? t('We’ll look for cars with {pax}+ seats and room for {bags}+ bags.', { pax: n.pax, bags: n.bags }) : t('We’ll look for cars with {pax}+ seats.', { pax: n.pax })}</p>
           </div>
           </div>

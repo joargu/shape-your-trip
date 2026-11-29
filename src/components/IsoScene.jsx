@@ -12,6 +12,11 @@ import { t, plural } from '../i18n.js'
 // isometric angle. The car itself is a real photo from Sixt (set `isoImage` on each
 // car, see trip/isoCars.js); every car gets one, a similar car's if Sixt has none.
 
+// How many people and bags that don't fit the picture can show beside the car. The packing
+// tray stops adding more once these are reached (see Cars.jsx), so the scene never gets crowded.
+export const MAX_WAITING = 4
+export const MAX_BAGS_LEFT = 6
+
 const W = 360
 const H = 300
 const VIEW_TOP = H * 0.03 // the top 3% of the drawing is cropped off
@@ -268,26 +273,40 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
     return allAboard ? { ...p, overflow: [] } : p
   }, [trip, resolved, allAboard])
   const mode = trip.mode
-  // Where the travel party stands: in a loose group along the road.
+  // Where the travel party stands: in a loose group along the road, high enough that their feet
+  // (and the scatter below) stay inside the cropped picture.
   const at = (u, v) => {
     const x = 82 + (u + 46) * 1.75
-    return [x, roadY(x, ROAD.bottom) + 70 + (v - PV) * 0.8]
+    return [x, roadY(x, ROAD.bottom) + 48 + (v - PV) * 0.8]
   }
 
   // Travel party: who fits stands in a row in front of the car, the rest waits apart.
   const PV = 72
   const people = trip.adults + trip.children.length
-  const waiting = pack.overflow.filter((o) => o.kind === 'adult' || o.kind === 'child')
+  const waiting = pack.overflow.filter((o) => o.kind === 'adult' || o.kind === 'child').slice(0, MAX_WAITING)
   const left = waiting.length
   const bagsLeft = pack.overflow.filter((o) => o.kind !== 'adult' && o.kind !== 'child')
-  const party = []
-  let u = -46
+  // Everyone with a seat (and the dog) is in the car, so only people without a seat stand outside,
+  // with the bags that don't fit split into a small pile on either side of them.
+  // The whole group is centred in front of the car.
   const step = 14 // spacing between travellers
-  // Everyone with a seat (and the dog) is in the car, so only people without a seat stand outside.
-  const waitStart = u
+  const bagStep = 8 // spacing between bags in a pile (two per row)
+  const bagsShown = bagsLeft.slice(0, MAX_BAGS_LEFT)
+  const piles = [bagsShown.slice(0, Math.ceil(bagsShown.length / 2)), bagsShown.slice(Math.ceil(bagsShown.length / 2))]
+  const pileW = (pile) => (pile.length ? (Math.min(pile.length, 2) - 1) * bagStep + 11 : 0) // incl. gap to the people
   // Waiting children are drawn smaller than adults and stand a little closer together.
-  for (const w of waiting) { const child = w.kind === 'child'; party.push({ u, waiting: true, child }); u += child ? step * 0.8 : step }
-  const bagSpots = bagsLeft.slice(0, 6).map((b, i) => ({ ...b, at: at(u + (i % 3) * 11, PV - 2 + Math.floor(i / 3) * 10) }))
+  const gaps = waiting.map((w) => (w.kind === 'child' ? step * 0.8 : step))
+  const peopleW = gaps.slice(0, -1).reduce((sum, g) => sum + g, 0)
+  const groupW = pileW(piles[0]) + peopleW + pileW(piles[1])
+  const centreU = 4 // in front of the car
+  let u = centreU - groupW / 2
+  const bagSpots = []
+  const pile = (bags, u0, dir) => bags.forEach((b, i) => bagSpots.push({ ...b, at: at(u0 + dir * (i % 2) * bagStep, PV - 4 + Math.floor(i / 2) * 8) }))
+  if (piles[0].length) { pile(piles[0], u + (Math.min(piles[0].length, 2) - 1) * bagStep, -1); u += pileW(piles[0]) }
+  const party = []
+  waiting.forEach((w, i) => { party.push({ u, waiting: true, child: w.kind === 'child' }); u += gaps[i] })
+  // u is now one step past the last person; the right pile starts a bag's gap after them.
+  if (piles[1].length) pile(piles[1], waiting.length ? u - gaps[gaps.length - 1] + 11 : u, 1)
 
   const place = trip.to ? CITIES[trip.to].name : null
 
