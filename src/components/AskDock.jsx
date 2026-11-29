@@ -4,13 +4,14 @@ import { t, useLang } from '../i18n.js'
 import { changeNotes } from '../search/notes.js'
 import { tripExtras } from '../trip/suggestExtras.js'
 
-const PEEK_MS = 4500 // how long a new message shows beside the symbol
+// How long a new message shows beside the symbol: longer for longer messages.
+const peekMs = (items) => Math.min(10000, 3500 + items.reduce((n, m) => n + m.text.length, 0) * 45)
 const SETTLE_MS = 600 // changes closer together than this become one message batch
 
 // The search bar, shrunk into its ✦ symbol in the top right corner. It shows whenever the full
 // bar on the Search screen is out of sight (scrolled away, or on another step).
 // Collapsed, only the symbol shows; a new message pops up beside it as one small speech bubble
-// (at most two short lines) for a few seconds. Only tapping the symbol opens the whole chat: the bar to type in,
+// for a few seconds (taps go through it). Only tapping the symbol opens the whole chat: the bar to type in,
 // every message so far, and at the end the extras worth adding (which are added on Review & book).
 export default function AskDock({ text, onText, screen, trip, search, want }) {
   useLang()
@@ -64,15 +65,11 @@ export default function AskDock({ text, onText, screen, trip, search, want }) {
     return () => clearTimeout(timer)
   }, [trip, search, want])
 
-  // The bubble never gets in the way: it lets taps through, and goes as soon as the person taps
-  // or scrolls anywhere (they're busy with the page), or after a few seconds.
+  // The bubble lets taps through to the page, so it can stay until it has been read.
   useEffect(() => {
     if (!peek) return undefined
-    const hide = () => setPeek(null)
-    const timer = setTimeout(hide, PEEK_MS)
-    document.addEventListener('pointerdown', hide)
-    window.addEventListener('scroll', hide, { passive: true })
-    return () => { clearTimeout(timer); document.removeEventListener('pointerdown', hide); window.removeEventListener('scroll', hide) }
+    const timer = setTimeout(() => setPeek(null), peekMs(peek))
+    return () => clearTimeout(timer)
   }, [peek])
 
   // Close on Escape or a click outside; keep the newest message in view.
@@ -112,13 +109,18 @@ export default function AskDock({ text, onText, screen, trip, search, want }) {
       ) : (
         <>
           {peek && (() => {
-            // The latest change, and the extras tip if there is one.
+            // Every change in this batch (up to three, the rest are in the chat), then the extras tip.
             const notes = peek.filter((m) => m.kind !== 'extras')
             const tip = peek.find((m) => m.kind === 'extras')
-            const last = notes[notes.length - 1]
+            const shown = notes.slice(-3)
             return (
               <div className="peek" role="status">
-                {last && <span>{last.text}{notes.length > 1 && <small> {t('+{n} more', { n: notes.length - 1 })}</small>}</span>}
+                {shown.length > 0 && (
+                  <span>
+                    {shown.map((m) => m.text).join(' · ')}
+                    {notes.length > shown.length && <small> {t('+{n} more in the chat', { n: notes.length - shown.length })}</small>}
+                  </span>
+                )}
                 {tip && <span className="tip">{tip.text}</span>}
               </div>
             )

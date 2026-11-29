@@ -5,7 +5,7 @@ import Scene, { packCar } from '../components/Scene.jsx'
 import { MAX_WAITING, MAX_BAGS_LEFT } from '../components/IsoScene.jsx'
 import { PackingTray } from '../components/Controls.jsx'
 import TripView from '../components/TripView.jsx'
-import { useLiveCar } from '../trip/liveCar.js'
+import { useLiveCar, resolveFor, toCar } from '../trip/liveCar.js'
 import { fitCheck } from '../trip/engine.js'
 import { Seat, Bag, Gear, Bolt, Info } from '../components/Icons.jsx'
 import { resolveLocation, perDay, totalOf } from '../api/sixt.js'
@@ -25,11 +25,12 @@ const CHIPS = [
   ['auto', 'Automatic', (w) => w.trans === 'automatic', (w) => ({ trans: w.trans === 'automatic' ? '' : 'automatic' })],
 ]
 
-function why(o, list, n) {
-  const cheapest = list[0] === o
-  if (cheapest && o.is_electric) return t('Cheapest car that fits your search, and it’s electric.')
-  if (cheapest) return t('Cheapest car with room for {n} {who}{bags}.', { n: n.pax, who: t(n.pax === 1 ? 'person' : 'people'), bags: n.bags ? t(' and {n} bags', { n: n.bags }) : '' })
-  return t('Best value for space: {bags} bags for {price} a day.', { bags: o.bags_count, price: fmt(perDay(o)) })
+// o is the best match (the first card). cheapest: it is also the cheapest offer in the list;
+// otherwise cheaper cars were skipped because the skis, the dog or the luggage don't fit in them.
+function why(o, cheapest, n) {
+  if (!cheapest) return t('Cheapest car that fits everyone and everything you’re bringing.')
+  if (o.is_electric) return t('Cheapest car that fits your search, and it’s electric.')
+  return t('Cheapest car with room for {n} {who}{bags}.', { n: n.pax, who: t(n.pax === 1 ? 'person' : 'people'), bags: n.bags ? t(' and {n} bags', { n: n.bags }) : '' })
 }
 
 // The biggest car Sixt rents: 9 seats, a big trunk and a roof box. Used to judge how much can never
@@ -91,7 +92,14 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
   }, [key])
 
   const { result } = state
-  const list = result?.offers || []
+  // Best match: the cheapest car that takes everyone and everything (skis, dog, roof box included),
+  // the same rule the "Your trip" picture uses to pick its car. It goes first in the list.
+  const { list, bestId, bestIsCheapest } = useMemo(() => {
+    const offers = result?.offers || []
+    const i = offers.findIndex((o) => resolveFor(toCar(o), trip).fit.ok)
+    if (i < 0) return { list: offers, bestId: null, bestIsCheapest: false }
+    return { list: [offers[i], ...offers.slice(0, i), ...offers.slice(i + 1)], bestId: offers[i].offer_id, bestIsCheapest: i === 0 }
+  }, [result, trip])
 
   // Only whole rows are shown while more cars can still be loaded, so the last row is never half empty.
   // The leftover cars wait and show up together with the next batch. Once everything is loaded, all are shown.
@@ -182,18 +190,18 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
 
       {list.length > 0 && (
         <div ref={gridRef} className={`cards ${state.status === 'loading' ? 'stale' : ''}`}>
-          {visible.map((o, i) => (
-            <button key={o.offer_id} type="button" className={`card ${i === 0 ? 'top-pick' : ''} ${o.offer_id === pickedId ? 'current' : ''}`} onClick={() => { if (live.select) { live.select(o); splitRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } else onPick(o) }} aria-pressed={o.offer_id === pickedId} aria-label={t('Show {title} in your trip', { title: o.title })}>
+          {visible.map((o) => (
+            <button key={o.offer_id} type="button" className={`card ${o.offer_id === bestId ? 'top-pick' : ''} ${o.offer_id === pickedId ? 'current' : ''}`} onClick={() => { if (live.select) { live.select(o); splitRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } else onPick(o) }} aria-pressed={o.offer_id === pickedId} aria-label={t('Show {title} in your trip', { title: o.title })}>
               <div className="badges">
-                {i === 0 && <span className="badge pick">{t('Best match')}</span>}
+                {o.offer_id === bestId && <span className="badge pick">{t('Best match')}</span>}
                 {o.is_electric && <span className="badge ev">{t('Electric')}</span>}
                 {o.is_hybrid && <span className="badge ev">{t('Hybrid')}</span>}
               </div>
               <div className="card-media">
                 <CarImage offer={o} />
-                {i === 0 && !whyClosed && (
+                {o.offer_id === bestId && !whyClosed && (
                   <div className="why over">
-                    <span><b>{t('Why this car?')}</b> {why(o, list, n)}</span>
+                    <span><b>{t('Why this car?')}</b> {why(o, bestIsCheapest, n)}</span>
                     <span role="button" tabIndex={0} className="why-x" aria-label={t('Close')}
                       onClick={(e) => { e.stopPropagation(); setWhyClosed(true) }}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setWhyClosed(true) } }}>×</span>
