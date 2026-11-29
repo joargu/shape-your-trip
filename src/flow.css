@@ -223,7 +223,7 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .toggles { display: flex; align-items: center; gap: 10px; }
 /* The search bar shrunk into its symbol (AskDock.jsx), fixed in the top right corner. */
 .ask-dock { position: fixed; z-index: 40; display: flex; align-items: flex-start; justify-content: flex-end; gap: 10px; }
-.ask-dock-btn { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--accent); display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
+.ask-dock-btn { flex: none; width: 48px; height: 48px; border-radius: 12px; /* same corners as the page's buttons */ border: 1px solid var(--line); background: var(--panel); color: var(--accent); display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
 .ask-dock-btn:hover, .ask-dock-btn.has-new { border-color: var(--accent); }
 .ask-dock-btn:hover { transform: scale(1.06); }
 /* A new message: one small speech bubble beside the symbol, gone after a few seconds. */
