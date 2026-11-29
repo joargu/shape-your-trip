@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { roofSlots } from '../trip/engine.js'
 import { SeatedFigure } from './StickFigure.jsx'
+import { wobble } from './pencil.js'
 import { t } from '../i18n.js'
 import './Scene.css'
 
@@ -16,6 +17,16 @@ const VB_W = 340
 const MIRROR_X = 332 // screen x = MIRROR_X - lengthwise y (driver ends up on the right)
 const BODY_Y = 92
 const BODY_H = 176
+
+// Lines are drawn in the same hand-drawn pencil style as the "Your trip" landscape.
+// This drawing is shown smaller than the landscape, so the wobble is scaled up to look the same size.
+const WOBBLE = 0.5
+// Rounded rectangle as path data (pencil.js has no arcs, so the corners are curves).
+function roundRect(x, y, w, h, r) {
+  const c = Math.min(r, w / 2, h / 2)
+  return `M${x + c} ${y} H${x + w - c} Q${x + w} ${y} ${x + w} ${y + c} V${y + h - c} Q${x + w} ${y + h} ${x + w - c} ${y + h} H${x + c} Q${x} ${y + h} ${x} ${y + h - c} V${y + c} Q${x} ${y} ${x + c} ${y} Z`
+}
+const Box = ({ x, y, w, h, r, className }) => <path d={wobble(roundRect(x, y, w, h, r), WOBBLE)} className={className} />
 
 const SEAT_ROWS = { 2: [2], 3: [2, 2], 4: [2, 2], 5: [2, 3], 6: [2, 2, 2], 7: [2, 2, 3], 8: [2, 3, 3], 9: [3, 3, 3] }
 
@@ -92,10 +103,10 @@ function Person({ x, y, child, driver, seat, onClick }) {
     <g className="scene-item" onClick={onClick}>
       <title>{t('{item} (click to remove)', { item: child && seatName ? `${t(label)} · ${t(seatName)}` : t(label) })}</title>
       {child && seat && seat !== 'none' && (
-        <rect x={x - 21} y={y - 23} width={42} height={46} rx={11} className="cseat" />
+        <Box x={x - 21} y={y - 23} w={42} h={46} r={11} className="cseat" />
       )}
       <SeatedFigure x={x} y={y} driver={driver} />
-      {driver && <path d={`M ${x - 13} ${y + 30} A 16 16 0 0 0 ${x + 13} ${y + 30}`} className="wheel" />}
+      {driver && <path d={wobble(`M${x - 13} ${y + 30} Q${x} ${y + 44} ${x + 13} ${y + 30}`, WOBBLE)} className="wheel" />}
     </g>
   )
 }
@@ -107,20 +118,20 @@ function Bag({ x, y, w, h, kind, onClick, bad }) {
       <title>{t('{item} (click to remove)', { item: t(label) })}</title>
       {kind === 'skis' ? (
         <g>
-          <rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} rx={6} className={bad ? 'bag bad' : 'bag ghost'} />
-          <rect x={x + 8} y={y + h / 2 - 7} width={w - 16} height={4} rx={2} className="ski" />
-          <rect x={x + 8} y={y + h / 2 + 3} width={w - 16} height={4} rx={2} className="ski" />
+          <Box x={x + 3} y={y + 3} w={w - 6} h={h - 6} r={6} className={bad ? 'bag bad' : 'bag ghost'} />
+          <Box x={x + 8} y={y + h / 2 - 7} w={w - 16} h={4} r={2} className="ski" />
+          <Box x={x + 8} y={y + h / 2 + 3} w={w - 16} h={4} r={2} className="ski" />
         </g>
       ) : kind === 'dog' ? (
         <g>
-          <rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} rx={10} className={bad ? 'bag bad' : 'bag dog'} />
+          <Box x={x + 3} y={y + 3} w={w - 6} h={h - 6} r={10} className={bad ? 'bag bad' : 'bag dog'} />
           <ellipse cx={x + w / 2} cy={y + h / 2} rx={Math.min(w, h) / 2 - 12} ry={Math.min(w, h) / 2 - 18} className="dogbody" />
           <circle cx={x + w / 2 + Math.min(w, h) / 2 - 12} cy={y + h / 2} r={8} className="dogbody" />
         </g>
       ) : (
         <g>
-          <rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} rx={6} className={bad ? 'bag bad' : kind === 'large' ? 'bag' : 'bag small'} />
-          <rect x={x + w / 2 - 9} y={y + 7} width={18} height={4} rx={2} className="handle" />
+          <Box x={x + 3} y={y + 3} w={w - 6} h={h - 6} r={6} className={bad ? 'bag bad' : kind === 'large' ? 'bag' : 'bag small'} />
+          <path d={wobble(`M${x + w / 2 - 8} ${y + 9} H${x + w / 2 + 8}`, WOBBLE)} className="handle" />
         </g>
       )}
     </g>
@@ -192,28 +203,28 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
         <g transform={upright}>
           {roofBox && (
             <g>
-              <rect x={roofX} y={roofY} width={roofW} height={roofH} rx={22} className="roofbox" />
+              <Box x={roofX} y={roofY} w={roofW} h={roofH} r={22} className="roofbox" />
               {trip.skis > 0 && Array.from({ length: Math.min(trip.skis, 4) }, (_, i) => (
-                <rect key={i} x={roofX + 14} y={roofY + 10 + i * 11} width={roofW - 28 - (model.roof.placed.length ? 50 : 0)} height={5} rx={2.5} className="ski" />
+                <Box key={i} x={roofX + 14} y={roofY + 10 + i * 11} w={roofW - 28 - (model.roof.placed.length ? 50 : 0)} h={5} r={2.5} className="ski" />
               ))}
               {model.roof.placed.map((b, i) => (
                 <Bag key={i} kind={b.kind} x={roofX + roofW - 58 - b.col * 40} y={roofY + 6 + b.lane * 25} w={38} h={b.span * 25} onClick={() => onRemove(b.kind)} />
               ))}
             </g>
           )}
-          <rect x={x0} y={BODY_Y} width={bodyW} height={BODY_H} rx={58} className="body" />
-          <rect x={model.cabinStart - 6} y={BODY_Y + 8} width={model.cabinEnd - model.cabinStart + 12} height={BODY_H - 16} rx={24} className="cabin" />
-          <path d={`M ${model.cabinEnd + 10} ${BODY_Y + 22} Q ${model.cabinEnd + 34} ${BODY_Y + BODY_H / 2} ${model.cabinEnd + 10} ${BODY_Y + BODY_H - 22}`} className="windscreen" />
-          <rect x={trunkX - 4} y={trunkY - 4} width={trunkW + 8} height={trunkH + 8} rx={18} className="trunk" />
+          <Box x={x0} y={BODY_Y} w={bodyW} h={BODY_H} r={58} className="body" />
+          <Box x={model.cabinStart - 6} y={BODY_Y + 8} w={model.cabinEnd - model.cabinStart + 12} h={BODY_H - 16} r={24} className="cabin" />
+          <path d={wobble(`M${model.cabinEnd + 10} ${BODY_Y + 22} Q${model.cabinEnd + 34} ${BODY_Y + BODY_H / 2} ${model.cabinEnd + 10} ${BODY_Y + BODY_H - 22}`, WOBBLE)} className="windscreen" />
+          <Box x={trunkX - 4} y={trunkY - 4} w={trunkW + 8} h={trunkH + 8} r={18} className="trunk" />
           {Array.from({ length: car.trunk }, (_, i) => {
             const c = Math.floor(i / 2)
             const l = i % 2
-            return <rect key={i} x={trunkX + c * cellW + 3} y={trunkY + l * cellH + 3} width={cellW - 6} height={cellH - 6} rx={6} className="slot" />
+            return <Box key={i} x={trunkX + c * cellW + 3} y={trunkY + l * cellH + 3} w={cellW - 6} h={cellH - 6} r={6} className="slot" />
           })}
           {model.trunk.placed.map((b, i) => (
             <Bag key={i} kind={b.kind} x={trunkX + b.col * cellW} y={trunkY + b.lane * cellH} w={cellW} h={b.span * cellH} onClick={() => onRemove(b.kind)} />
           ))}
-          {model.seats.map((s, i) => <rect key={i} x={s.x - 24} y={s.y - 22} width={48} height={44} rx={12} className="seat" />)}
+          {model.seats.map((s, i) => <Box key={i} x={s.x - 24} y={s.y - 22} w={48} h={44} r={12} className="seat" />)}
         </g>
 
         {roofBox && <text x={roofTop[0]} y={roofTop[1] - 8} className="tiny accent" textAnchor="middle">{t('ROOF BOX')}</text>}

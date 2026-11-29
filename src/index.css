@@ -76,23 +76,24 @@ button:disabled { cursor: default; opacity: 0.35; }
 .scene svg { display: block; width: 100%; height: auto; }
 .drop-hint { position: absolute; inset: auto 12px 12px auto; background: var(--accent); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
 
-.scene .body { fill: #2a2825; stroke: #48443e; stroke-width: 2; }
-.scene .cabin { fill: #23211e; }
-.scene .trunk { fill: #1b1a18; stroke: #3a3732; stroke-dasharray: 4 4; }
-.scene .windscreen { fill: none; stroke: #5d5850; stroke-width: 3; stroke-linecap: round; }
-.scene .seat { fill: #34312c; }
-.scene .slot { fill: none; stroke: #3a3732; stroke-dasharray: 3 4; }
+.scene { --ink: #ece7df; } /* the landscape's pencil colour */
+.scene .body { fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linejoin: round; }
+.scene .cabin { fill: rgba(236, 231, 223, 0.03); stroke: none; }
+.scene .trunk { fill: none; stroke: var(--ink); stroke-opacity: 0.45; stroke-width: 2; stroke-dasharray: 6 6; }
+.scene .windscreen { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.scene .seat { fill: none; stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 2.2; }
+.scene .slot { fill: none; stroke: var(--ink); stroke-opacity: 0.25; stroke-width: 1.6; stroke-dasharray: 4 5; }
 .scene .shoulders { fill: #8f8880; }
 .scene .head { fill: var(--fg); }
-.scene .wheel { fill: none; stroke: var(--muted); stroke-width: 4; stroke-linecap: round; }
+.scene .wheel { fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; }
 .scene .cseat { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
-.scene .bag { fill: #4a463f; stroke: #6c665d; stroke-width: 1.5; }
-.scene .bag.small { fill: #3b3833; }
-.scene .bag.ghost { fill: #24221f; stroke: #6c665d; }
-.scene .bag.dog { fill: #3a3128; stroke: #6b5a46; }
+.scene .bag { fill: var(--panel-2); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.scene .bag.small { fill: var(--panel-2); }
+.scene .bag.ghost { fill: var(--panel-2); stroke-opacity: 0.6; }
+.scene .bag.dog { fill: var(--panel-2); }
 .scene .bag.bad { fill: rgba(255, 90, 90, 0.12); stroke: var(--bad); stroke-dasharray: 4 3; }
 .scene .dogbody { fill: #a9865f; }
-.scene .handle { fill: #8f8880; }
+.scene .handle { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
 .scene .ski { fill: var(--accent); }
 .scene .roofbox { fill: rgba(255, 95, 0, 0.08); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
 .scene .flake { fill: #dfe8f2; opacity: 0.5; }
