@@ -12,6 +12,8 @@
 A trip-first car rental booking page: describe the trip in the chat, and the car,
 extras and price set themselves up in a live picture you can adjust by hand.
 
+![Demo: describe the trip, choose the car, add the suggested extras](docs/demo.gif)
+
 ## Run it
 
 ```bash
