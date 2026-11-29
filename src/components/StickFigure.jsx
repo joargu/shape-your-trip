@@ -1,12 +1,11 @@
-// The trip's stick figures. One design for everyone; the driver wears a cap
-// (sunglasses in the top-down view).
+// The trip's stick figures. One design for everyone; the driver wears Sixt-orange sunglasses.
 // All sizes are in SVG units at scale 1, measured from the feet (y = 0) upward.
 
 export const FIGURE = {
   color: '#ff6a14',
   face: '#2a1d14',
-  cap: '#f5f2ee',
-  shades: '#111111',
+  frame: '#ff5000', // Sixt orange
+  lens: '#111111',
   head: 14, // head radius
   line: 2, // stroke width
   torso: 50,
@@ -60,35 +59,34 @@ export function Face({ cx, cy, r, mood = 'happy', shift = 0, squeeze = 0 }) {
   )
 }
 
-function Cap({ cx, cy, r, dir = 1 }) {
-  return (
-    <g>
-      <path d={`M${cx - r} ${cy - r * 0.2} A${r} ${r} 0 0 1 ${cx + r} ${cy - r * 0.2} Z`} fill={F.cap} stroke={F.face} strokeWidth={0.8} strokeOpacity={0.5} />
-      <path d={`M${cx + dir * r * 0.55} ${cy - r * 0.2} L${cx + dir * r * 1.45} ${cy - r * 0.12}`} stroke={F.cap} strokeWidth={3} strokeLinecap="round" />
-    </g>
-  )
-}
-
-// Dark sunglasses over the eyes, with arms running to the sides of the head.
+// Wayfarer-style sunglasses: a thick orange frame with a straight brow, dark lenses that
+// narrow towards the bottom, and arms running to the sides of the head.
 function Sunglasses({ cx, cy, r }) {
   const ey = cy + r * F.eye.height
-  const off = r * 0.3 // lens centre from the middle of the face
-  const w = r * 0.46
-  const h = r * 0.34
-  const lw = Math.max(0.9, r * 0.09)
+  const top = ey - r * 0.24
+  const bot = ey + r * 0.24
+  const off = r * 0.46 // lens centre from the middle of the face
+  const wt = r * 0.78 // lens width at the top
+  const wb = r * 0.6 // lens width at the bottom
+  const c = r * 0.18 // bottom corner rounding
+  const t = r * 0.2 // frame thickness (half shows outside the lens)
+  const lens = (lx) => `M${lx - wt / 2} ${top} L${lx + wt / 2} ${top} L${lx + wb / 2} ${bot - c} Q${lx + wb / 2} ${bot} ${lx + wb / 2 - c} ${bot} L${lx - wb / 2 + c} ${bot} Q${lx - wb / 2} ${bot} ${lx - wb / 2} ${bot - c} Z`
+  const lenses = [cx - off, cx + off].map(lens).join(' ')
+  const brow = `M${cx - r * 0.98} ${top + t * 0.2} L${cx + r * 0.98} ${top + t * 0.2}`
+  const frame = (stroke, width) => (
+    <g fill="none" stroke={stroke} strokeWidth={width} strokeLinejoin="round" strokeLinecap="round">
+      <path d={lenses} />
+      <path d={brow} />
+    </g>
+  )
   return (
     <g>
-      <path d={`M${cx - r * 0.96} ${ey - h * 0.25} L${cx - off - w / 2} ${ey - h * 0.25} M${cx + off + w / 2} ${ey - h * 0.25} L${cx + r * 0.96} ${ey - h * 0.25}`} stroke={F.shades} strokeWidth={lw} strokeLinecap="round" />
-      <path d={`M${cx - off + w / 2} ${ey - h * 0.3} Q${cx} ${ey - h * 0.6} ${cx + off - w / 2} ${ey - h * 0.3}`} fill="none" stroke={F.shades} strokeWidth={lw} strokeLinecap="round" />
-      {[-1, 1].map((side) => {
-        const lx = cx + side * off
-        return (
-          <g key={side}>
-            <rect x={lx - w / 2} y={ey - h / 2} width={w} height={h} rx={h * 0.45} fill={F.shades} />
-            <path d={`M${lx - w * 0.28} ${ey - h * 0.12} L${lx - w * 0.05} ${ey - h * 0.28}`} stroke="#ffffff" strokeOpacity={0.55} strokeWidth={lw * 0.7} strokeLinecap="round" />
-          </g>
-        )
-      })}
+      {frame(F.face, t + r * 0.12)}
+      {frame(F.frame, t)}
+      <path d={lenses} fill={F.lens} />
+      {[cx - off, cx + off].map((lx) => (
+        <path key={lx} d={`M${lx - wt * 0.3} ${ey + r * 0.06} L${lx - wt * 0.05} ${top + r * 0.1}`} stroke="#ffffff" strokeOpacity={0.5} strokeWidth={r * 0.07} strokeLinecap="round" />
+      ))}
     </g>
   )
 }
@@ -96,7 +94,7 @@ function Sunglasses({ cx, cy, r }) {
 // Full standing figure. facing: -1 left, 0 front, 1 right.
 // waiting: idle animation for people without a seat (tapping a foot, checking the time).
 // delay offsets that animation in seconds so several waiting people don't move together.
-export function StickFigure({ x = 0, y = 0, scale = 1, facing = 0, mood = 'happy', driver = false, waiting = false, delay = 0, title, onClick, className }) {
+export function StickFigure({ x = 0, y = 0, scale = 1, facing = 0, mood = 'happy', waiting = false, delay = 0, title, onClick, className }) {
   const dir = facing
   const s = dir ? F.turn : 0
   const R = F.head
@@ -169,7 +167,6 @@ export function StickFigure({ x = 0, y = 0, scale = 1, facing = 0, mood = 'happy
       </g>
       <circle cx={head[0]} cy={head[1]} r={R} fill={F.color} stroke={F.color} strokeWidth={F.line} />
       <Face cx={head[0]} cy={head[1]} r={R} mood={mood} shift={dir * s * R * 0.32} squeeze={0.3 * s} />
-      {driver && <Cap cx={head[0]} cy={head[1]} r={R} dir={dir || 1} />}
     </g>
   )
 }
