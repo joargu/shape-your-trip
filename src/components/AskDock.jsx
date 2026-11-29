@@ -13,17 +13,18 @@ const SETTLE_MS = 600 // changes closer together than this become one message ba
 // Collapsed, only the symbol shows; a new message pops up beside it as one small speech bubble
 // for a few seconds (taps go through it). Only tapping the symbol opens the whole chat: the bar to type in,
 // every message so far, and at the end the extras worth adding (which are added on Review & book).
-export default function AskDock({ text, onText, screen, trip, search, want }) {
+export default function AskDock({ text, onText, screen, trip, search, want, onRestore }) {
   useLang()
   const [open, setOpen] = useState(false)
   const [barVisible, setBarVisible] = useState(true)
   const [pos, setPos] = useState({ top: 16, right: 16 })
-  const [log, setLog] = useState([]) // [{ id, text, kind }]
+  const [log, setLog] = useState([]) // [{ id, text, kind, batch }]
+  const [undo, setUndo] = useState(null) // { batch, before }: the latest change, which can be undone
   const [peek, setPeek] = useState(null) // the latest batch, shown beside the symbol
   const boxRef = useRef(null)
   const inputRef = useRef(null)
   const listRef = useRef(null)
-  const snap = useRef({ trip, search, want })
+  const snap = useRef({ trip, search, want, text })
   const nextId = useRef(1)
 
   // On the Search screen, only dock once the big bar has scrolled out of view.
@@ -55,15 +56,28 @@ export default function AskDock({ text, onText, screen, trip, search, want }) {
   // New messages: once a burst of changes has settled, compare with the last snapshot.
   useEffect(() => {
     const timer = setTimeout(() => {
-      const batch = changeNotes(snap.current, { trip, search, want }, t)
-      snap.current = { trip, search, want }
+      const before = snap.current
+      const batch = changeNotes(before, { trip, search, want }, t)
+      snap.current = { trip, search, want, text }
       if (!batch.length) return
-      const items = batch.map((m) => ({ ...m, id: nextId.current++ }))
+      const id = nextId.current++
+      const items = batch.map((m) => ({ ...m, id: nextId.current++, batch: id }))
       setLog((l) => [...l, ...items].slice(-40))
       setPeek(items)
+      setUndo({ batch: id, before })
     }, SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [trip, search, want])
+  }, [trip, search, want]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Undo the latest change: put back the trip, search, filters and text from before it.
+  const undoLast = () => {
+    if (!undo) return
+    snap.current = undo.before // so putting it back doesn't count as a new change
+    onRestore(undo.before)
+    setLog((l) => [...l.filter((m) => m.batch !== undo.batch), { id: nextId.current++, text: t('Undone'), kind: 'note' }])
+    setUndo(null)
+    setPeek(null)
+  }
 
   // The bubble lets taps through to the page, so it can stay until it has been read.
   useEffect(() => {
@@ -96,7 +110,14 @@ export default function AskDock({ text, onText, screen, trip, search, want }) {
           <button type="button" className="ask-dock-x" onClick={() => setOpen(false)} aria-label={t('Close')}>×</button>
           <ul className="bubbles" ref={listRef} aria-live="polite">
             {!log.length && <li className="bubble">{t('Tell me about your trip, or use + and − in the packing list. I’ll note what changes here.')}</li>}
-            {log.map((m) => <li key={m.id} className={`bubble ${m.kind === 'extras' ? 'tip' : ''}`}>{m.text}</li>)}
+            {log.map((m, i) => (
+              <li key={m.id} className={`bubble ${m.kind === 'extras' ? 'tip' : ''}`}>
+                {m.text}
+                {undo && m.batch === undo.batch && !log.slice(i + 1).some((x) => x.batch === undo.batch) && (
+                  <button type="button" className="link undo" onClick={undoLast}>{t('Undo')}</button>
+                )}
+              </li>
+            ))}
             {extras.length > 0 && (
               <li className="bubble extras">
                 <b>{t('Extras you might want')}</b>

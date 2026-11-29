@@ -71,6 +71,17 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 
 /* Cars */
 .cars-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+.choose { display: flex; align-items: center; gap: 14px; }
+.choose-price { display: grid; text-align: right; line-height: 1.2; }
+.choose-price b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.choose-price small { color: var(--muted); font-size: 12px; }
+.cars-bar { display: none; }
+@media (max-width: 700px) {
+  .cars-bar { display: block; }
+  .cars-bar .big { font-size: 26px; }
+  .cars-head .choose { display: none; }
+  .s-cars { padding-bottom: 96px; }
+}
 .trip { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 14px; margin-top: 6px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 10px; }
 .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
@@ -82,7 +93,7 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 12px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; transition: transform 0.15s, border-color 0.15s; color: inherit; }
 .card:hover { transform: translateY(-2px); border-color: var(--accent); }
-.card.top-pick { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* The best match only gets its badge; the outline is kept for the car that's selected (.current). */
 .card.skeleton { min-height: 340px; }
 .badges { display: flex; gap: 6px; flex-wrap: wrap; min-height: 22px; }
 .badge { font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px; background: var(--panel-2); color: var(--muted); }
@@ -90,6 +101,7 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .badge.pick { background: var(--accent); color: #fff; }
 .car-img { aspect-ratio: 16 / 8; max-width: 100%; display: grid; place-items: center; background: linear-gradient(180deg, transparent 62%, var(--panel-2) 62%); border-radius: 12px; overflow: hidden; }
 .car-img img { width: 92%; height: auto; }
+.car-img.angled img { width: auto; max-width: 86%; max-height: 100%; object-fit: contain; }
 .car-img-fallback { color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .card h3 { font-size: 22px; }
 .sub { color: var(--muted); font-size: 13px; margin-top: -6px; }
@@ -186,6 +198,7 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .xgroup.suggested { background: var(--good-soft); border-radius: 14px; padding: 12px; margin: 0 -4px; }
 .xgroup.suggested .xhead { color: var(--good); }
 .xmore { justify-self: start; margin-top: 4px; }
+.xadd { font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 700; color: var(--good); }
 .xhead .count { color: var(--good); letter-spacing: 0.02em; text-transform: none; font-weight: 700; }
 .opt .p small.each { display: block; font-size: 11.5px; color: var(--good); font-weight: 700; text-align: right; }
 .opt.multi { cursor: pointer; align-items: center; }
@@ -244,6 +257,7 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .bubble { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px 12px 12px 12px; padding: 7px 11px; font-size: 13.5px; line-height: 1.35; margin-left: 8px; max-width: calc(100% - 12px); }
 .bubble::before { content: ''; position: absolute; left: -7px; top: -1px; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent var(--line) transparent transparent; }
 .bubble::after { content: ''; position: absolute; left: -5px; top: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--panel-2) transparent transparent; }
+.bubble .undo { margin-left: 10px; font-size: 12.5px; font-weight: 700; }
 .bubble.extras { border-color: var(--good); background: var(--good-soft); width: calc(100% - 12px); }
 .bubble.extras::before { border-right-color: var(--good); }
 .bubble.extras::after { border-right-color: #1d2a22; }
@@ -252,7 +266,6 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .bubble.extras li { display: flex; justify-content: space-between; gap: 10px; }
 .bubble.extras li small { color: var(--muted); font-size: 12px; text-align: right; }
 .bubble.extras .later { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
-.lang.season button { display: grid; place-items: center; padding: 5px 11px; }
 
 /* Step 2: the trip drawing on the left, the list of cars on the right */
 .cars-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; margin-top: 14px; }

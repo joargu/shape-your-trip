@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { initialTrip, applyPatch, withChildren } from './trip/tripModel.js'
 import { resolveTrip } from './trip/engine.js'
 import { DEFAULT_SEAT } from './trip/childSeats.js'
@@ -9,11 +9,16 @@ import Search from './screens/Search.jsx'
 import Cars from './screens/Cars.jsx'
 import Review from './screens/Review.jsx'
 import AskDock from './components/AskDock.jsx'
+import { loadSaved, save } from './trip/saved.js'
 import './flow.css'
 
 export const PROJECT_NAME = 'Tailor Your Trip'
 
 const initial = parse('', new Date(), getLang())
+// The trip from the last visit in this browser, if any. Past dates fall back to the defaults.
+const saved = loadSaved()
+const savedSearch = saved && !saved.datesExpired ? saved.search
+  : saved ? { ...saved.search, from: initial.from, to: initial.to, assumed: new Set([...saved.search.assumed, 'dates']) } : null
 const STEPS = [['search', 'Search'], ['cars', 'Choose car'], ['review', 'Review & book']]
 
 // Winter or summer for a place and a date: Nov–Mar in the northern hemisphere, May–Sep in the southern.
@@ -22,18 +27,6 @@ function seasonFor(from, lat) {
   const south = lat != null && lat < 0
   const winter = south ? m >= 4 && m <= 8 : m >= 10 || m <= 2
   return winter ? 'winter' : 'summer'
-}
-
-const Sun = () => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-const Flake = () => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5" /></svg>
-
-function SeasonToggle({ season, onChange }) {
-  return (
-    <div className="lang season" data-lang={season === 'winter' ? 'de' : 'en'} role="group" aria-label={t('Season')}>
-      <button type="button" aria-pressed={season === 'summer'} aria-label={t('Summer')} title={t('Summer')} onClick={() => onChange('summer')}><Sun /></button>
-      <button type="button" aria-pressed={season === 'winter'} aria-label={t('Winter')} title={t('Winter')} onClick={() => onChange('winter')}><Flake /></button>
-    </div>
-  )
 }
 
 // The Sixt logo. Drop the official file at public/sixt-logo.svg; until then a plain wordmark is shown.
@@ -73,22 +66,26 @@ function Done({ data, onRestart }) {
 export default function App() {
   const lang = useLang()
   const [screen, setScreen] = useState('search')
-  const [trip, setTrip] = useState(initialTrip)
-  const [text, setText] = useState('')
-  const [search, setSearch] = useState({ place: initial.place, from: initial.from, to: initial.to, time: initial.time, assumed: initial.assumed })
-  const [want, setWant] = useState(initial.want)
+  const [trip, setTrip] = useState(() => (saved ? { ...initialTrip, ...saved.trip } : initialTrip))
+  const [text, setText] = useState(saved?.text || '')
+  const [search, setSearch] = useState(savedSearch || { place: initial.place, from: initial.from, to: initial.to, time: initial.time, assumed: initial.assumed })
+  const [want, setWant] = useState(saved?.want || initial.want)
+  // A restored trip already holds what the text said (plus changes made by hand), so the text
+  // isn't read again on load. Without this, + / − changes made after typing would be undone.
+  const skipRead = useRef(!!saved?.text && !saved.datesExpired) // old dates: read the text again for new ones
+  useEffect(() => { save({ text, search, want, trip }) }, [text, search, want, trip])
   const [offer, setOffer] = useState(null)
   const [done, setDone] = useState(null)
   const [loc, setLoc] = useState(null)
   const [locError, setLocError] = useState('')
   const [notice, setNotice] = useState('')
-  const [season, setSeason] = useState('summer')
 
   const resolved = useMemo(() => resolveTrip(trip), [trip, lang]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Typing in the box fills in the search, the filters and the party. Only what was said is changed.
   useEffect(() => {
     if (!text.trim()) return undefined
+    if (skipRead.current) { skipRead.current = false; return undefined }
     const t = setTimeout(() => {
       const p = parse(text)
       setSearch({ place: p.place, from: p.from, to: p.to, time: p.time, assumed: p.assumed })
@@ -107,13 +104,11 @@ export default function App() {
     return () => clearTimeout(t)
   }, [text])
 
-  // The season follows the place and the dates once they are known (not while they are only defaults).
-  // Clicking the toggle overrides it until the place or the dates change again.
+  // The season of the "Your trip" picture (snow or summer) follows the place and the dates once
+  // they are known; with only default dates, skis mean winter. Winter tyres are included by Sixt
+  // anyway, so this only sets the scenery.
   const datesAssumed = search.assumed.has('dates')
-  useEffect(() => {
-    if (datesAssumed && trip.skis === 0) { setSeason('summer'); return }
-    setSeason(trip.skis > 0 && datesAssumed ? 'winter' : seasonFor(search.from, loc?.lat))
-  }, [search.from, datesAssumed, loc?.lat, trip.skis > 0]) // eslint-disable-line react-hooks/exhaustive-deps
+  const season = datesAssumed ? (trip.skis > 0 ? 'winter' : 'summer') : seasonFor(search.from, loc?.lat)
 
   // Switching language: the default place follows (only if the person didn't name one) and the typed text is re-read.
   useEffect(() => {
@@ -164,7 +159,6 @@ export default function App() {
           <span className="tagline">{t('Rent your car')}</span>
         </div>
         <div className="toggles">
-          <SeasonToggle season={season} onChange={setSeason} />
           <LangToggle lang={lang} />
         </div>
         {screen !== 'done' && (
@@ -194,7 +188,7 @@ export default function App() {
         <Review key={offer.offer_id} offer={offer} search={search} trip={trip} want={want} onBack={() => go('cars')} onExpired={() => { setOffer(null); setNotice(t('Your booking session expired, so the price is no longer held. Please choose your car again.')); setScreen('cars'); window.scrollTo(0, 0) }} onDone={(d) => { setDone(d); setScreen('done'); window.scrollTo(0, 0) }} />
       )}
       {screen === 'done' && done && <Done data={done} onRestart={restart} />}
-      <AskDock text={text} onText={setText} screen={screen} trip={trip} search={search} want={want} />
+      <AskDock text={text} onText={setText} screen={screen} trip={trip} search={search} want={want} onRestore={(s) => { setText(s.text); setSearch(s.search); setWant(s.want); setTrip(s.trip) }} />
     </div>
   )
 }

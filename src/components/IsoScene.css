@@ -88,7 +88,7 @@
 .iso-arrow:disabled { opacity: 0.4; }
 
 .iso .car-click { cursor: pointer; outline: none; }
-.iso .car-click:hover, .iso .car-click:focus-visible { filter: drop-shadow(0 0 6px rgba(255, 95, 0, 0.7)); }
+.iso .car-click:hover, .iso .car-click:focus-visible { filter: drop-shadow(0 0 6px rgba(255, 80, 0, 0.7)); }
 
 /* Keep the drawing a moderate size and centred instead of stretching across the whole step */
 .trip-view .iso { max-width: 620px; margin: 0 auto; }

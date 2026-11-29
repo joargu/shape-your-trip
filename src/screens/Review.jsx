@@ -8,7 +8,7 @@ import {
 } from '../api/sixt.js'
 import { parseIso } from '../search/parse.js'
 import { t, plural, useLang, eur, niceDate } from '../i18n.js'
-import { reasonFor } from '../trip/suggestExtras.js'
+import { reasonFor, suggestedQty } from '../trip/suggestExtras.js'
 
 const nice = (s) => niceDate(parseIso(s))
 // Mileage prices are differences to the default plan, so they can be negative: "-1.19 EUR one-time".
@@ -398,12 +398,19 @@ export default function Review({ offer, search, trip, want, onBack, onDone, onEx
                   const showAll = allExtras || !suggested.length
                   return (
                     <>
-                      {suggested.length > 0 && (
-                        <div className="xgroup suggested">
-                          <div className="xhead"><span>{t('Suggested for your trip')}</span></div>
-                          {suggested.map(item)}
-                        </div>
-                      )}
+                      {suggested.length > 0 && (() => {
+                        const toAdd = suggested.filter((a) => a.quantity < suggestedQty(a, trip))
+                        const addAll = async () => { for (const a of toAdd) await setExtra(a.charge_code, suggestedQty(a, trip)) }
+                        return (
+                          <div className="xgroup suggested">
+                            <div className="xhead">
+                              <span>{t('Suggested for your trip')}</span>
+                              {toAdd.length > 1 && <button type="button" className="link xadd" disabled={st.busy} onClick={addAll}>{t('Add all {n}', { n: toAdd.length })}</button>}
+                            </div>
+                            {suggested.map(item)}
+                          </div>
+                        )
+                      })()}
                       {!showAll && added.length > 0 && (
                         <div className="xgroup">
                           <div className="xhead"><span>{t('Also added')}</span></div>

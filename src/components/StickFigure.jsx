@@ -2,9 +2,9 @@
 // All sizes are in SVG units at scale 1, measured from the feet (y = 0) upward.
 
 export const FIGURE = {
-  color: '#ff6a14',
+  color: '#ff5000', // Sixt orange, same as the page accent
   face: '#2a1d14',
-  frame: '#ff5000', // Sixt orange
+  frame: '#ff5000', // Sixt orange (the dark outline sets it off from the head)
   lens: '#111111',
   head: 14, // head radius
   line: 2, // stroke width

@@ -4,6 +4,10 @@ import { MODES } from '../trip/catalog.js'
 import { t } from '../i18n.js'
 import { AGE_GROUPS, ageGroupOf, childrenBySeat } from '../trip/childSeats.js'
 
+// Dragging into the car uses the browser's drag-and-drop, which needs a mouse. On touch screens
+// the grip is hidden and + and − do the packing.
+export const canDrag = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
+
 const TRAY = [
   { kind: 'adult', label: 'Adult', count: (t) => t.adults, min: 1, group: 'people' },
   // Children need a child seat up to 12; older ones count as adults.
@@ -24,12 +28,12 @@ export function PackingTray({ trip, onAdd, onRemove, full = {} }) {
         return (
           <Fragment key={it.kind}>
             <div
-              className="tray-item"
-              draggable
-              onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.kind); e.dataTransfer.effectAllowed = 'copy' }}
-              title={t('Drag into the car or use + and −')}
+              className={`tray-item ${canDrag ? 'can-drag' : ''}`}
+              draggable={canDrag}
+              onDragStart={canDrag ? (e) => { e.dataTransfer.setData('text/plain', it.kind); e.dataTransfer.effectAllowed = 'copy' } : undefined}
+              title={canDrag ? t('Drag into the car or use + and −') : undefined}
             >
-              <span className="grip" aria-hidden="true">⋮⋮</span>
+              {canDrag && <span className="grip" aria-hidden="true">⋮⋮</span>}
               <span className="tray-label">{t(it.label)}{it.note && <span className="tray-note">{t(it.note)}</span>}</span>
               <button type="button" className="step" aria-label={t('Remove {item}', { item: t(it.label) })} disabled={n <= it.min} onClick={() => onRemove(it.kind)}>−</button>
               <span className="tray-count">{n}</span>

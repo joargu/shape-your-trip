@@ -15,7 +15,7 @@ export default function TripView({ trip, live, days, onEdit, season, onChoose, b
   const noCarFits = !!resolved.noCarFits && state !== 'loading'
 
   const view = useMemo(() => ({
-    // The season toggle sets the landscape: snow in winter, the summer scene otherwise (or the beach if chosen).
+    // The season (from the dates, see App.jsx) sets the landscape: snow in winter, the summer scene otherwise (or the beach if chosen).
     trip: { ...trip, mode: season === 'winter' ? 'winter' : (trip.mode === 'beach' ? 'beach' : null) },
     resolved: { ...resolved, car: { ...resolved.car, ...isoFor(resolved.car) }, noCarFits },
   }), [trip, resolved, noCarFits, season])

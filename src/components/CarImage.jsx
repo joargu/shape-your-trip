@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { imageOf } from '../api/sixt.js'
+import { toCar } from '../trip/liveCar.js'
+import { isoFor } from '../trip/isoCars.js'
 
-// Drawn side views, used when the Sixt photo can't be loaded (hotlinking from sixt.com is not guaranteed).
+// Drawn side views, the last resort when no photo can be shown.
 const SHAPES = {
   sedan: { b: 'M18 100 L24 80 Q30 70 48 68 L98 64 L128 44 Q140 37 160 37 L206 37 Q226 37 240 48 L264 64 L292 70 Q306 73 306 86 L306 100 Z', w: 'M104 64 L132 46 Q140 42 156 42 L178 42 L178 64 Z M184 42 L204 42 Q220 42 232 50 L252 64 L184 64 Z', x: [78, 250] },
   suv: { b: 'M16 102 L18 72 Q20 60 36 58 L90 55 L114 30 Q121 24 134 24 L238 24 Q252 24 260 34 L284 56 L298 61 Q308 64 308 78 L308 102 Z', w: 'M96 55 L118 32 Q123 28 134 28 L170 28 L170 55 Z M176 28 L234 28 Q246 28 252 36 L270 55 L176 55 Z', x: [78, 252] },
@@ -34,13 +36,25 @@ function DrawnCar({ offer }) {
   )
 }
 
+// A bundled photo of this car (or a similar one), the same angled photos the "Your trip"
+// picture uses. Only bundled files count here, not addresses on sixt.com.
+function bundledPhoto(offer) {
+  const iso = isoFor(toCar(offer))
+  const local = (p) => p?.isoImage && !/^https?:/.test(p.isoImage) ? p.isoImage : null
+  return local(iso) || local(iso?.isoFallback)
+}
+
+// Sixt's side view from sixt.com first (hotlinking isn't guaranteed), then the bundled angled
+// photo, then a drawing.
 export default function CarImage({ offer, size = 'large_url' }) {
-  const [bad, setBad] = useState(false)
-  const url = imageOf(offer, size)
+  const [failed, setFailed] = useState(0) // 0: Sixt photo, 1: bundled photo, 2: drawing
+  const sources = [imageOf(offer, size), bundledPhoto(offer)]
+  let step = failed
+  while (step < sources.length && !sources[step]) step++
   return (
-    <div className="car-img">
-      {url && !bad
-        ? <img src={url} alt={offer.title} loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />
+    <div className={`car-img ${step === 1 ? 'angled' : ''}`}>
+      {step < sources.length
+        ? <img key={step} src={sources[step]} alt={offer.title} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(step + 1)} />
         : <DrawnCar offer={offer} />}
     </div>
   )

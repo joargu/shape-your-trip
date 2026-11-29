@@ -272,7 +272,7 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
         </g>
 
         {roofBox && <text x={roofTop[0]} y={roofTop[1] - 8} className="tiny accent" textAnchor="middle">{t('ROOF BOX')}</text>}
-        <text x={center} y={trunkLabelY} className={`tiny ${over ? 'bad-text' : 'muted'}`} textAnchor="middle">{t('TRUNK')} · {over ? `${fit.need}/${fit.cap}` : `${Math.min(fit.need, car.trunk)}/${car.trunk}`} {t('slots')}</text>
+        <text x={center} y={trunkLabelY} className={`tiny ${over ? 'bad-text' : 'muted'}`} textAnchor="middle">{over ? '! ' : ''}{t('TRUNK')} · {over ? `${fit.need}/${fit.cap}` : `${Math.min(fit.need, car.trunk)}/${car.trunk}`} {t('slots')}</text>
         {model.people.placed.map((p) => {
           const [x, y] = map(p.seat.x, p.seat.y)
           return (

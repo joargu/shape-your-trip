@@ -3,7 +3,7 @@ import BackButton from '../components/BackButton.jsx'
 import CarImage from '../components/CarImage.jsx'
 import Scene, { packCar } from '../components/Scene.jsx'
 import { MAX_WAITING, MAX_BAGS_LEFT } from '../components/IsoScene.jsx'
-import { PackingTray } from '../components/Controls.jsx'
+import { PackingTray, canDrag } from '../components/Controls.jsx'
 import TripView from '../components/TripView.jsx'
 import { useLiveCar, resolveFor, toCar } from '../trip/liveCar.js'
 import { fitCheck } from '../trip/engine.js'
@@ -51,6 +51,7 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
   const pickedOffer = live.state === 'live' ? live.resolved?.car?.offer : null
   const pickedId = pickedOffer?.offer_id
   const shown = live.resolved
+  const canChoose = !!pickedOffer && !live.resolved?.noCarFits
 
   // What doesn't fit waits beside the car in the picture. Stop adding more people or bags once the
   // picture is full, whether from the + buttons or by dragging into the car.
@@ -141,7 +142,12 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
             <span>{dayWord(days)}</span><span>{plural(n.pax, '1 person', '{n} people')}</span>
           </div>
         </div>
-        {pickedOffer && !live.resolved?.noCarFits && <button type="button" className="btn" onClick={() => onPick(pickedOffer)}>{t('Choose this car')} <span aria-hidden="true">→</span></button>}
+        {canChoose && (
+          <div className="choose">
+            <div className="choose-price"><b>{t('{price} total', { price: fmt(totalOf(pickedOffer)) })}</b><small>{fmt(perDay(pickedOffer))}{t('/day')} · {t('extras at checkout')}</small></div>
+            <button type="button" className="btn" onClick={() => onPick(pickedOffer)}>{t('Choose this car')} <span aria-hidden="true">→</span></button>
+          </div>
+        )}
       </div>
 
       {notice && <div className="relaxed expired" role="alert"><Info /><div>{notice}</div><button type="button" className="link" onClick={onDismiss}>{t('Dismiss')}</button></div>}
@@ -160,7 +166,7 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
             <div className="combo-right">
               <div className="eyebrow">{t('Your car, seen from above')}</div>
               <Scene trip={trip} resolved={shown} onAdd={add} onRemove={onRemove} />
-              <p className="hint">{t('Drag items into the car or use + and −. Click anything in the car to take it out.')}</p>
+              <p className="hint">{canDrag ? t('Drag items into the car or use + and −. Click anything in the car to take it out.') : t('Use + and − to pack the car. Tap anything in the car to take it out.')}</p>
             </div>
           <div className="combo-party">
             <h3>{t('Who and what is coming')}</h3>
@@ -224,6 +230,15 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
       )}
       {result?.canMore && state.status === 'ok' && (
         <div className="more"><button type="button" className="btn ghost" onClick={showMore} disabled={more}>{more ? t('Loading…') : t('Show more cars')}</button></div>
+      )}
+      {/* On phones the button above scrolls away, so the chosen car and its price stay at the bottom. */}
+      {canChoose && (
+        <div className="bar cars-bar">
+          <div className="bar-in">
+            <div><div className="meta">{pickedOffer.title}</div><div className="big">{fmt(totalOf(pickedOffer))}</div></div>
+            <button type="button" className="book" onClick={() => onPick(pickedOffer)}>{t('Choose this car')} <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
       )}
     </section>
   )

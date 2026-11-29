@@ -38,6 +38,12 @@ export function reasonFor(addon, { trip, search }, t) {
   return ''
 }
 
+// How many of a suggested extra to add: one child seat per child in its age group, else one.
+export function suggestedQty(addon, trip) {
+  const n = KIDS.includes(addon.charge_code) ? childrenBySeat(trip.children)[seatKindOf(addon)] || 0 : 1
+  return Math.max(1, Math.min(n, addon.max_quantity || 1))
+}
+
 // The same suggestions as a short list for the assistant, before Sixt's extras are loaded:
 // [{ name, reason }]. Names match what Sixt calls them on Review & book.
 export function tripExtras(trip, search, t) {

@@ -6,13 +6,13 @@ import { iso, addDays, parseIso, dayCount } from '../search/parse.js'
 import { t, plural, useLang, niceDate, locale, getLang } from '../i18n.js'
 
 const EXAMPLES = [
-  ['Cheapest electric, next weekend', 'Cheapest electric car at Munich Airport next weekend'],
+  ['Cheapest electric', 'Cheapest electric car at Munich Airport next weekend'],
   ['SUV for 4 people', 'SUV at Munich Airport tomorrow for 4 people'],
   ['Family ski trip', '2 adults 2 kids with 2 pairs of skis at Munich Airport next weekend'],
   ['Automatic, 2 days', 'Automatic car at Munich Airport tomorrow 9am for 2 days'],
-  ['Not electric, lots of luggage', 'Not electric, lots of luggage, Munich Airport next weekend'],
-  ['Hybrid SUV (no place or date)', 'Hybrid SUV for 5 people'],
-  ['Long rental, might end early', 'SUV at Munich Airport from 1 February for 2 months, flexible in case our plans change'],
+  ['No EV, lots of luggage', 'Not electric, lots of luggage, Munich Airport next weekend'],
+  ['Hybrid SUV, no date', 'Hybrid SUV for 5 people'],
+  ['Long rental, flexible', 'SUV at Munich Airport from 1 February for 2 months, flexible in case our plans change'],
   ['Stress-free airport trip', 'Stress-free trip from Munich Airport next weekend, skip the queue and drop off at the terminal'],
 ]
 const PLACES = ['Munich Airport', 'Munich Central Station', 'Berlin Airport', 'Frankfurt Airport', 'Hamburg Airport', 'Stuttgart Airport', 'Cologne Airport', 'Vienna Airport', 'Zurich Airport']
