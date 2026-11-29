@@ -1,10 +1,12 @@
-// The trip's stick figures. One design for everyone; the driver wears a cap.
+// The trip's stick figures. One design for everyone; the driver wears a cap
+// (sunglasses in the top-down view).
 // All sizes are in SVG units at scale 1, measured from the feet (y = 0) upward.
 
 export const FIGURE = {
   color: '#ff6a14',
   face: '#2a1d14',
   cap: '#f5f2ee',
+  shades: '#111111',
   head: 14, // head radius
   line: 2, // stroke width
   torso: 50,
@@ -63,6 +65,30 @@ function Cap({ cx, cy, r, dir = 1 }) {
     <g>
       <path d={`M${cx - r} ${cy - r * 0.2} A${r} ${r} 0 0 1 ${cx + r} ${cy - r * 0.2} Z`} fill={F.cap} stroke={F.face} strokeWidth={0.8} strokeOpacity={0.5} />
       <path d={`M${cx + dir * r * 0.55} ${cy - r * 0.2} L${cx + dir * r * 1.45} ${cy - r * 0.12}`} stroke={F.cap} strokeWidth={3} strokeLinecap="round" />
+    </g>
+  )
+}
+
+// Dark sunglasses over the eyes, with arms running to the sides of the head.
+function Sunglasses({ cx, cy, r }) {
+  const ey = cy + r * F.eye.height
+  const off = r * 0.3 // lens centre from the middle of the face
+  const w = r * 0.46
+  const h = r * 0.34
+  const lw = Math.max(0.9, r * 0.09)
+  return (
+    <g>
+      <path d={`M${cx - r * 0.96} ${ey - h * 0.25} L${cx - off - w / 2} ${ey - h * 0.25} M${cx + off + w / 2} ${ey - h * 0.25} L${cx + r * 0.96} ${ey - h * 0.25}`} stroke={F.shades} strokeWidth={lw} strokeLinecap="round" />
+      <path d={`M${cx - off + w / 2} ${ey - h * 0.3} Q${cx} ${ey - h * 0.6} ${cx + off - w / 2} ${ey - h * 0.3}`} fill="none" stroke={F.shades} strokeWidth={lw} strokeLinecap="round" />
+      {[-1, 1].map((side) => {
+        const lx = cx + side * off
+        return (
+          <g key={side}>
+            <rect x={lx - w / 2} y={ey - h / 2} width={w} height={h} rx={h * 0.45} fill={F.shades} />
+            <path d={`M${lx - w * 0.28} ${ey - h * 0.12} L${lx - w * 0.05} ${ey - h * 0.28}`} stroke="#ffffff" strokeOpacity={0.55} strokeWidth={lw * 0.7} strokeLinecap="round" />
+          </g>
+        )
+      })}
     </g>
   )
 }
@@ -157,7 +183,7 @@ export function SeatedFigure({ x = 0, y = 0, driver = false, title, onClick, cla
       <path d="M-14 20 Q0 8 14 20" fill="none" stroke={F.color} strokeWidth={F.line} strokeLinecap="round" />
       <circle cx={0} cy={-2} r={r} fill={F.color} />
       <Face cx={0} cy={-2} r={r} />
-      {driver && <Cap cx={0} cy={-2} r={r} />}
+      {driver && <Sunglasses cx={0} cy={-2} r={r} />}
     </g>
   )
 }
