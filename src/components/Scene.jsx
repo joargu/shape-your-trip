@@ -111,32 +111,44 @@ function Person({ x, y, child, driver, seat, onClick }) {
   )
 }
 
-// A dog lying down, seen from above: plump body, big head with long floppy ears and a nose,
-// four paws and a short curled tail. It lies across the car; u runs along the dog (head first),
-// v across it.
+// A dog asleep on its back, seen from above: head tilted to one side with closed eyes and a
+// floppy ear spread out, front paws curled up, back legs splayed with the pads showing, and a tail.
+// It lies across the car; u runs along the dog (head first), v across it.
 function Dog({ cx, cy, len, wid }) {
-  const a = Math.min(len * 0.17, wid * 0.55) // half the body length
-  const b = Math.min(wid * 0.3, a * 0.72) // half the body width
-  const hr = b * 0.92 // head radius
-  const hu = -a - hr * 0.35 // head centre
+  const a = Math.min(len * 0.2, wid * 0.62) // half the body length
+  const b = Math.min(wid * 0.2, a * 0.5) // half the body width
+  const hr = b * 1.02 // head radius
+  const hu = -a - hr * 0.45 // head centre
+  const leg = b * 0.5 // leg thickness
   const at = (u, v) => `${cx + v} ${cy + u}` // dog frame -> lengthwise car coordinates
   const ellipse = (u, v, ru, rv) => `M${at(u - ru, v)} Q${at(u - ru, v + rv)} ${at(u, v + rv)} Q${at(u + ru, v + rv)} ${at(u + ru, v)} Q${at(u + ru, v - rv)} ${at(u, v - rv)} Q${at(u - ru, v - rv)} ${at(u - ru, v)} Z`
   const w = (d) => wobble(d, WOBBLE)
-  const paw = (u, side) => w(ellipse(u, side * b * 0.92, b * 0.3, b * 0.24))
+  // Legs and tail are outlined tubes: a wide white stroke with a narrower dark one on top.
+  const limbs = [-1, 1].flatMap((sd) => [
+      `M${at(-a * 0.55, sd * b * 0.5)} Q${at(-a * 0.75, sd * b * 1.55)} ${at(-a * 0.35, sd * b * 1.2)}`, // front leg, paw folded on the chest
+      `M${at(a * 0.5, sd * b * 0.5)} Q${at(a * 0.35, sd * b * 1.9)} ${at(a * 0.95, sd * b * 1.85)}`, // back leg, splayed
+  ]).map(w)
+  const tail = w(`M${at(a * 0.9, 0)} Q${at(a + b * 0.9, -b * 0.15)} ${at(a + b * 1.15, b * 0.6)}`)
+  const pads = [-1, 1].flatMap((sd) => [[a * 0.95, sd * b * 1.85], [-a * 0.35, sd * b * 1.2]])
+  const sv = hr * 0.45 // the head is turned a little to one side
   return (
     <g className="dog">
-      {/* short, thick tail curling to one side */}
-      <path d={w(`M${at(a * 0.85, -b * 0.1)} Q${at(a + b * 0.9, -b * 0.2)} ${at(a + b * 0.75, b * 0.6)}`)} className="dog-tail" />
-      {[-1, 1].map((side) => <path key={side} d={paw(-a * 0.62, side)} className="dog-fill" />)}
-      {[-1, 1].map((side) => <path key={side} d={paw(a * 0.55, side)} className="dog-fill" />)}
+      <path d={tail} className="dog-tube-out" style={{ strokeWidth: leg * 0.7 + 4 }} />
+      <path d={tail} className="dog-tube-in" style={{ strokeWidth: leg * 0.7 }} />
+      {limbs.map((d, i) => <path key={i} d={d} className="dog-tube-out" style={{ strokeWidth: leg + 4 }} />)}
+      {limbs.map((d, i) => <path key={i} d={d} className="dog-tube-in" style={{ strokeWidth: leg }} />)}
+      {pads.map(([u, v], i) => <circle key={i} cx={cx + v} cy={cy + u} r={leg * 0.3} className="dog-pad" />)}
       <path d={w(ellipse(0, 0, a, b))} className="dog-fill" />
-      <path d={w(ellipse(hu - hr * 0.8, 0, hr * 0.48, hr * 0.5))} className="dog-fill" />
-      <path d={w(ellipse(hu, 0, hr, hr))} className="dog-fill" />
-      {/* long ears hanging down both sides of the head */}
-      {[-1, 1].map((side) => (
-        <path key={side} d={w(`M${at(hu - hr * 0.45, side * hr * 0.45)} Q${at(hu - hr * 0.55, side * hr * 1.35)} ${at(hu + hr * 0.55, side * hr * 1.4)} Q${at(hu + hr * 1.05, side * hr * 1.3)} ${at(hu + hr * 0.75, side * hr * 0.85)} Q${at(hu + hr * 0.2, side * hr * 0.55)} ${at(hu - hr * 0.45, side * hr * 0.45)} Z`)} className="dog-ear" />
+      {/* soft chest line where the lighter belly fur starts */}
+      <path d={w(`M${at(-a * 0.45, -b * 0.55)} Q${at(-a * 0.25, 0)} ${at(-a * 0.45, b * 0.55)}`)} className="dog-eye" />
+      {/* the floppy ear spread out on the floor beside the head */}
+      <path d={w(`M${at(hu - hr * 0.45, -hr * 0.4)} Q${at(hu - hr * 0.6, -hr * 1.5)} ${at(hu + hr * 0.1, -hr * 1.95)} Q${at(hu + hr * 0.8, -hr * 2.2)} ${at(hu + hr * 0.95, -hr * 1.55)} Q${at(hu + hr * 0.95, -hr * 0.8)} ${at(hu + hr * 0.45, -hr * 0.4)} Z`)} className="dog-ear" />
+      <path d={w(ellipse(hu, sv * 0.5, hr, hr * 0.95))} className="dog-fill" />
+      <path d={w(ellipse(hu - hr * 0.85, sv, hr * 0.5, hr * 0.42))} className="dog-fill" />
+      <ellipse cx={cx + sv} cy={cy + hu - hr * 1.3} rx={hr * 0.26} ry={hr * 0.18} className="dog-nose" />
+      {[-1, 1].map((sd) => (
+        <path key={sd} d={`M${at(hu - hr * 0.2, sv * 0.5 + sd * hr * 0.38 - hr * 0.13)} Q${at(hu - hr * 0.02, sv * 0.5 + sd * hr * 0.38)} ${at(hu - hr * 0.2, sv * 0.5 + sd * hr * 0.38 + hr * 0.13)}`} className="dog-eye" />
       ))}
-      <ellipse cx={cx} cy={cy + hu - hr * 1.22} rx={hr * 0.3} ry={hr * 0.2} className="dog-nose" />
     </g>
   )
 }
