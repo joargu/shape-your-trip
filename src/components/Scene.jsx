@@ -111,6 +111,36 @@ function Person({ x, y, child, driver, seat, onClick }) {
   )
 }
 
+// A dog lying down, seen from above: plump body, big head with long floppy ears and a nose,
+// four paws and a short curled tail. It lies across the car; u runs along the dog (head first),
+// v across it.
+function Dog({ cx, cy, len, wid }) {
+  const a = Math.min(len * 0.17, wid * 0.55) // half the body length
+  const b = Math.min(wid * 0.3, a * 0.72) // half the body width
+  const hr = b * 0.92 // head radius
+  const hu = -a - hr * 0.35 // head centre
+  const at = (u, v) => `${cx + v} ${cy + u}` // dog frame -> lengthwise car coordinates
+  const ellipse = (u, v, ru, rv) => `M${at(u - ru, v)} Q${at(u - ru, v + rv)} ${at(u, v + rv)} Q${at(u + ru, v + rv)} ${at(u + ru, v)} Q${at(u + ru, v - rv)} ${at(u, v - rv)} Q${at(u - ru, v - rv)} ${at(u - ru, v)} Z`
+  const w = (d) => wobble(d, WOBBLE)
+  const paw = (u, side) => w(ellipse(u, side * b * 0.92, b * 0.3, b * 0.24))
+  return (
+    <g className="dog">
+      {/* short, thick tail curling to one side */}
+      <path d={w(`M${at(a * 0.85, -b * 0.1)} Q${at(a + b * 0.9, -b * 0.2)} ${at(a + b * 0.75, b * 0.6)}`)} className="dog-tail" />
+      {[-1, 1].map((side) => <path key={side} d={paw(-a * 0.62, side)} className="dog-fill" />)}
+      {[-1, 1].map((side) => <path key={side} d={paw(a * 0.55, side)} className="dog-fill" />)}
+      <path d={w(ellipse(0, 0, a, b))} className="dog-fill" />
+      <path d={w(ellipse(hu - hr * 0.8, 0, hr * 0.48, hr * 0.5))} className="dog-fill" />
+      <path d={w(ellipse(hu, 0, hr, hr))} className="dog-fill" />
+      {/* long ears hanging down both sides of the head */}
+      {[-1, 1].map((side) => (
+        <path key={side} d={w(`M${at(hu - hr * 0.45, side * hr * 0.45)} Q${at(hu - hr * 0.55, side * hr * 1.35)} ${at(hu + hr * 0.55, side * hr * 1.4)} Q${at(hu + hr * 1.05, side * hr * 1.3)} ${at(hu + hr * 0.75, side * hr * 0.85)} Q${at(hu + hr * 0.2, side * hr * 0.55)} ${at(hu - hr * 0.45, side * hr * 0.45)} Z`)} className="dog-ear" />
+      ))}
+      <ellipse cx={cx} cy={cy + hu - hr * 1.22} rx={hr * 0.3} ry={hr * 0.2} className="dog-nose" />
+    </g>
+  )
+}
+
 function Bag({ x, y, w, h, kind, onClick, bad }) {
   const label = kind === 'large' ? 'Suitcase' : kind === 'carry' ? 'Bag' : kind === 'dog' ? 'Dog' : 'Skis'
   return (
@@ -125,8 +155,7 @@ function Bag({ x, y, w, h, kind, onClick, bad }) {
       ) : kind === 'dog' ? (
         <g>
           <Box x={x + 3} y={y + 3} w={w - 6} h={h - 6} r={10} className={bad ? 'bag bad' : 'bag dog'} />
-          <ellipse cx={x + w / 2} cy={y + h / 2} rx={Math.min(w, h) / 2 - 12} ry={Math.min(w, h) / 2 - 18} className="dogbody" />
-          <circle cx={x + w / 2 + Math.min(w, h) / 2 - 12} cy={y + h / 2} r={8} className="dogbody" />
+          <Dog cx={x + w / 2} cy={y + h / 2} len={h - 6} wid={w - 6} />
         </g>
       ) : (
         <g>
@@ -169,7 +198,7 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
   const { bodyW } = model
   const x0 = 0
 
-  const trunkX = x0 + 16
+  const trunkX = x0 + 28 // clear of the rounded rear corners
   const trunkW = model.cabinStart - 10 - trunkX
   const trunkY = BODY_Y + 16
   const trunkH = BODY_H - 32
@@ -215,7 +244,7 @@ export default function Scene({ trip, resolved, onAdd, onRemove }) {
           <Box x={x0} y={BODY_Y} w={bodyW} h={BODY_H} r={58} className="body" />
           <Box x={model.cabinStart - 6} y={BODY_Y + 8} w={model.cabinEnd - model.cabinStart + 12} h={BODY_H - 16} r={24} className="cabin" />
           <path d={wobble(`M${model.cabinEnd + 10} ${BODY_Y + 22} Q${model.cabinEnd + 34} ${BODY_Y + BODY_H / 2} ${model.cabinEnd + 10} ${BODY_Y + BODY_H - 22}`, WOBBLE)} className="windscreen" />
-          <Box x={trunkX - 4} y={trunkY - 4} w={trunkW + 8} h={trunkH + 8} r={18} className="trunk" />
+          <Box x={trunkX - 4} y={trunkY - 4} w={trunkW + 8} h={trunkH + 8} r={26} className="trunk" />
           {Array.from({ length: car.trunk }, (_, i) => {
             const c = Math.floor(i / 2)
             const l = i % 2
