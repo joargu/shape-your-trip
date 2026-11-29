@@ -1,0 +1,20 @@
+# Dependencies: run `npm install` after cloning
+node_modules/
+
+# Vite cache and single-file demo build
+.vite/
+dist-single/
+
+# Local environment and logs
+.env
+.env.local
+.env.*.local
+*.log
+npm-debug.log*
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+.vscode/
+.idea/
