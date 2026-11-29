@@ -229,6 +229,19 @@ pre { background: var(--panel-2); border-radius: 10px; padding: 12px; overflow-x
 .ask-dock-bar > input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; padding: 8px 4px; outline: none; color: var(--fg); }
 .ask-dock-x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--panel-2); color: var(--fg); font-size: 18px; line-height: 1; cursor: pointer; }
 .ask-dock-note { flex-basis: 100%; margin: 0 6px; font-size: 12px; color: var(--muted); }
+/* The assistant's answers: rectangular speech bubbles with a small tail pointing up-left to the ✦. */
+.bubbles { flex-basis: 100%; list-style: none; margin: 6px 0 0; padding: 0 4px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-height: min(60vh, 520px); overflow-y: auto; }
+.bubble { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px 12px 12px 12px; padding: 7px 11px; font-size: 13.5px; line-height: 1.35; margin-left: 8px; max-width: calc(100% - 12px); }
+.bubble::before { content: ''; position: absolute; left: -7px; top: -1px; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent var(--line) transparent transparent; }
+.bubble::after { content: ''; position: absolute; left: -5px; top: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--panel-2) transparent transparent; }
+.bubble.extras { border-color: var(--good); background: var(--good-soft); width: calc(100% - 12px); }
+.bubble.extras::before { border-right-color: var(--good); }
+.bubble.extras::after { border-right-color: #1d2a22; }
+.bubble.extras b { display: block; color: var(--good); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+.bubble.extras ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.bubble.extras li { display: flex; justify-content: space-between; gap: 10px; }
+.bubble.extras li small { color: var(--muted); font-size: 12px; text-align: right; }
+.bubble.extras .later { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .lang.season button { display: grid; place-items: center; padding: 5px 11px; }
 
 /* Step 2: the trip drawing on the left, the list of cars on the right */

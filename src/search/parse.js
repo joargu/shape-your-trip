@@ -178,9 +178,14 @@ export function parse(text, today = new Date(), lang = getLang()) {
   else assumed.add('time')
 
   // Who and what
-  const kids = /(\d+)\s*(kids|children|child|toddlers?|babies|baby|kinder(?:n)?|kind(?![a-zäöüß])|kleinkinder|kleinkind|babys?)/.exec(s)
+  // Counts can be digits or words: "2 kids", "a kid", "one child", "zwei Kinder", "ein Kind".
+  const COUNT = '(\\d+|an?|one|two|three|four|five|six|eine[mnr]?|ein|zwei|drei|vier|fünf|sechs)'
+  const WORD_N = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ein: 1, eine: 1, einem: 1, einen: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6 }
+  const num = (v) => (/^\d+$/.test(v) ? +v : WORD_N[v] || 0)
+  const kids = new RegExp(`(?<![a-zäöüß])${COUNT}\\s+(?:small\\s+|little\\s+|young\\s+|kleine[nr]?\\s+)?(kids?|children|child|toddlers?|babies|baby|kinder(?:n)?|kind(?![a-zäöüß])|kleinkinder|kleinkind|babys?)(?![a-zäöüß])`).exec(s)
+    || /(\d+)\s*(kids|children|child|toddlers?|babies|baby|kinder(?:n)?|kind(?![a-zäöüß])|kleinkinder|kleinkind|babys?)/.exec(s)
   const pax = /(\d+)\s*(people|persons?|passengers|adults|of us|travell?ers|personen|erwachsene[nr]?|leute|reisende|mitfahrer)/.exec(s)
-  const kidCount = kids ? +kids[1] : 0
+  const kidCount = kids ? num(kids[1]) : 0
   if (pax || kids) {
     const total = pax ? +pax[1] : 0
     out.party.adults = Math.max(1, pax ? (/adults|erwachsene/.test(pax[2]) ? total : total - kidCount) : 2)

@@ -1,11 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Spark } from './Icons.jsx'
-import { t } from '../i18n.js'
+import { t, useLang } from '../i18n.js'
+import { notesFor } from '../search/notes.js'
+import { tripExtras } from '../trip/suggestExtras.js'
 
 // The search bar, shrunk into its ✦ symbol in the top right corner. It shows whenever the full
 // bar on the Search screen is out of sight (scrolled away, or on another step). Tapping it opens a
 // small bar with the same text; typing there changes the search just like the big one.
-export default function AskDock({ text, onText, screen }) {
+// Below it, the assistant answers in speech bubbles: what it added from the text, and at the end
+// the extras worth adding for this trip.
+export default function AskDock({ text, onText, screen, trip, search }) {
+  const lang = useLang()
   const [open, setOpen] = useState(false)
   const [barVisible, setBarVisible] = useState(true)
   const [pos, setPos] = useState({ top: 16, right: 16 })
@@ -49,6 +54,9 @@ export default function AskDock({ text, onText, screen }) {
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
   }, [open])
 
+  const notes = useMemo(() => notesFor(text, t), [text, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+  const extras = tripExtras(trip, search, t)
+
   if (screen === 'done' || (barVisible && !open)) return null
   return (
     <div ref={boxRef} className={`ask-dock ${open ? 'open' : ''}`} style={{ top: pos.top, right: pos.right }}>
@@ -57,7 +65,19 @@ export default function AskDock({ text, onText, screen }) {
           <span className="ask-icon"><Spark /></span>
           <input ref={inputRef} value={text} onChange={(e) => onText(e.target.value)} aria-label={t('Describe your trip')} placeholder={t('Hybrid SUV at Munich Airport next weekend for 4 people')} />
           <button type="button" className="ask-dock-x" onClick={() => setOpen(false)} aria-label={t('Close')}>×</button>
-          <p className="ask-dock-note">{t('Changes your search: place, dates, people, bags and filters.')}</p>
+          {!text.trim() && <p className="ask-dock-note">{t('Changes your search: place, dates, people, bags and filters.')}</p>}
+          {(notes.length > 0 || extras.length > 0) && (
+            <ul className="bubbles" aria-live="polite">
+              {notes.map((n) => <li key={n} className="bubble">{n}</li>)}
+              {extras.length > 0 && (
+                <li className="bubble extras">
+                  <b>{t('Extras you might want')}</b>
+                  <ul>{extras.map((x) => <li key={x.name}><span>{x.name}</span><small>{x.reason}</small></li>)}</ul>
+                  <small className="later">{t('You can add them when you book.')}</small>
+                </li>
+              )}
+            </ul>
+          )}
         </form>
       ) : (
         <button type="button" className="ask-dock-btn" onClick={() => setOpen(true)} aria-label={t('Describe your trip')} title={t('Describe your trip')}>

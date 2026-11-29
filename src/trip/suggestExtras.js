@@ -1,4 +1,4 @@
-import { childrenBySeat, seatKindOf } from './childSeats.js'
+import { AGE_GROUPS, childrenBySeat, seatKindOf } from './childSeats.js'
 
 // Which of Sixt's extras this trip points to, and why. Used on Review & book to put the few that
 // matter at the top, so nobody has to read through all ~20 extras. Nothing is pre-selected.
@@ -23,4 +23,20 @@ export function reasonFor(addon, { trip, search }, t) {
   if (code === 'SC' && wintry(search?.from) && trip.skis > 0) return t('For snowy roads in winter')
   if (code === 'AD' && trip.adults >= 2) return t('If someone else drives too')
   return ''
+}
+
+// The same suggestions as a short list for the assistant, before Sixt's extras are loaded:
+// [{ name, reason }]. Names match what Sixt calls them on Review & book.
+export function tripExtras(trip, search, t) {
+  const out = []
+  const kids = childrenBySeat(trip.children)
+  for (const g of AGE_GROUPS) {
+    const n = kids[g.seat]
+    if (n) out.push({ name: n > 1 ? `${n}× ${t(g.seatName)}` : t(g.seatName), reason: n > 1 ? t('For your {n} children', { n }) : t('For your {n} child', { n }) })
+  }
+  if (trip.dog) out.push({ name: t('Pet Travel Pass'), reason: t('For your dog') })
+  if (trip.skis > 0) out.push({ name: t('Ski rack'), reason: t('For your skis') })
+  if (trip.skis > 0 && wintry(search?.from)) out.push({ name: t('Snow chains'), reason: t('For snowy roads in winter') })
+  if (trip.adults >= 2) out.push({ name: t('Additional driver'), reason: t('If someone else drives too') })
+  return out
 }
