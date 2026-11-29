@@ -116,6 +116,11 @@ const DE = {
   // Packing tray + scene
   'Add people and luggage': 'Personen und Gepäck hinzufügen',
   'Drag into the car or use + and −': 'Ins Auto ziehen oder + und − nutzen',
+  'Changes your search: place, dates, people, bags and filters.': 'Ändert deine Suche: Ort, Daten, Personen, Gepäck und Filter.',
+  'Suggested for your trip': 'Vorschläge für deine Reise', 'Also added': 'Außerdem hinzugefügt',
+  'Show all {n} extras': 'Alle {n} Extras anzeigen', 'Show only the suggested extras': 'Nur die Vorschläge anzeigen',
+  'For your dog': 'Für deinen Hund', 'For your skis': 'Für deine Ski', 'For snowy roads in winter': 'Für verschneite Straßen im Winter',
+  'If someone else drives too': 'Falls noch jemand fährt',
   'No car fits more. Remove something to see cars that fit.': 'Mehr passt in kein Auto. Entferne etwas, um passende Autos zu sehen.',
   'Adult': 'Erwachsener', 'Child': 'Kind', '12 and under': 'bis 12 Jahre',
   'Under 15 months': 'Unter 15 Monaten', '15 months – 7 years': '15 Monate – 7 Jahre', '8 – 12 years': '8 – 12 Jahre',

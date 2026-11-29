@@ -8,6 +8,7 @@ import { t, useLang, setLang, getLang } from './i18n.js'
 import Search from './screens/Search.jsx'
 import Cars from './screens/Cars.jsx'
 import Review from './screens/Review.jsx'
+import AskDock from './components/AskDock.jsx'
 import './flow.css'
 
 export const PROJECT_NAME = 'Tailor Your Trip'
@@ -192,6 +193,7 @@ export default function App() {
         <Review key={offer.offer_id} offer={offer} search={search} trip={trip} want={want} onBack={() => go('cars')} onExpired={() => { setOffer(null); setNotice(t('Your booking session expired, so the price is no longer held. Please choose your car again.')); setScreen('cars'); window.scrollTo(0, 0) }} onDone={(d) => { setDone(d); setScreen('done'); window.scrollTo(0, 0) }} />
       )}
       {screen === 'done' && done && <Done data={done} onRestart={restart} />}
+      <AskDock text={text} onText={setText} screen={screen} />
     </div>
   )
 }

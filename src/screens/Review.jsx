@@ -8,7 +8,7 @@ import {
 } from '../api/sixt.js'
 import { parseIso } from '../search/parse.js'
 import { t, plural, useLang, eur, niceDate } from '../i18n.js'
-import { childrenBySeat, seatKindOf } from '../trip/childSeats.js'
+import { reasonFor } from '../trip/suggestExtras.js'
 
 const nice = (s) => niceDate(parseIso(s))
 // Mileage prices are differences to the default plan, so they can be negative: "-1.19 EUR one-time".
@@ -31,7 +31,6 @@ const EXTRA_GROUPS = [
   { id: 'cover', title: 'Individual protection', codes: ['LD', 'TG', 'BQ', 'BC', 'BE', 'BF'], test: (a) => a.is_protection },
   { id: 'flex', title: 'Flexibility', codes: ['S5', 'S4', 'UF'] },
 ]
-const KIDS = ['CS', 'BS', 'BO']
 function groupExtras(addons) {
   const left = new Set(addons.map((a) => a.charge_code))
   const out = EXTRA_GROUPS.map((g) => {
@@ -202,6 +201,7 @@ export default function Review({ offer, search, trip, want, onBack, onDone, onEx
   const [cur, setCur] = useState(offer)
   const [st, setSt] = useState({ phase: 'loading', mileage: [], packages: [], addons: [], summary: null, total: null, busy: false, error: '' })
   const [open, setOpen] = useState({ mileage: true, protect: true, extras: true, driver: true })
+  const [allExtras, setAllExtras] = useState(false) // the full list, besides the suggested ones
   const [driver, setDriverState] = useState(EMPTY_DRIVER)
   const [toast, setToast] = useState('')
   const [confirm, setConfirm] = useState(null)
@@ -388,21 +388,48 @@ export default function Review({ offer, search, trip, want, onBack, onDone, onEx
 
               <Section title={t('Extras')} open={open.extras} onToggle={() => toggle('extras')}
                 cur={extras.length ? extras.map((a) => `${qtyOf(a) > 1 ? `${qtyOf(a)}× ` : ''}${info.current[a.charge_code]?.title || a.title || a.name}`).join(', ') : t('None added')}>
-                {groups.map((g) => {
-                  const picked = g.items.filter((a) => a.quantity > 0).length
+                {(() => {
+                  // The few extras this trip points to come first; the rest wait behind one button.
+                  const reason = (a) => reasonFor(a, { trip, search }, t)
+                  const all = groups.flatMap((g) => g.items)
+                  const suggested = all.filter((a) => reason(a))
+                  const added = all.filter((a) => a.quantity > 0 && !reason(a))
+                  const item = (a) => <Extra key={a.charge_code} a={a} info={a} qty={a.quantity} busy={st.busy} suggested={reason(a)} onQty={(q) => setExtra(a.charge_code, q)} />
+                  const showAll = allExtras || !suggested.length
                   return (
-                    <div key={g.id} className="xgroup">
-                      <div className="xhead"><span>{t(g.title)}</span>{picked > 0 && <span className="count">{t('{n} selected', { n: picked })}</span>}</div>
-                      {g.items.map((a) => {
-                        // Child seats: only the seat that matches the children's age groups gets the hint.
-                        const kind = KIDS.includes(a.charge_code) ? seatKindOf(a) : null
-                        const kids = kind ? childrenBySeat(trip.children)[kind] : 0
-                        const suggested = kids > 0 ? (kids > 1 ? t('For your {n} children', { n: kids }) : t('For your {n} child', { n: 1 })) : ''
-                        return <Extra key={a.charge_code} a={a} info={a} qty={a.quantity} busy={st.busy} suggested={suggested} onQty={(q) => setExtra(a.charge_code, q)} />
+                    <>
+                      {suggested.length > 0 && (
+                        <div className="xgroup suggested">
+                          <div className="xhead"><span>{t('Suggested for your trip')}</span></div>
+                          {suggested.map(item)}
+                        </div>
+                      )}
+                      {!showAll && added.length > 0 && (
+                        <div className="xgroup">
+                          <div className="xhead"><span>{t('Also added')}</span></div>
+                          {added.map(item)}
+                        </div>
+                      )}
+                      {!showAll && (
+                        <button type="button" className="btn ghost xmore" onClick={() => setAllExtras(true)}>
+                          {t('Show all {n} extras', { n: all.length })}
+                        </button>
+                      )}
+                      {showAll && groups.map((g) => {
+                        const picked = g.items.filter((a) => a.quantity > 0).length
+                        return (
+                          <div key={g.id} className="xgroup">
+                            <div className="xhead"><span>{t(g.title)}</span>{picked > 0 && <span className="count">{t('{n} selected', { n: picked })}</span>}</div>
+                            {g.items.map(item)}
+                          </div>
+                        )
                       })}
-                    </div>
+                      {showAll && suggested.length > 0 && (
+                        <button type="button" className="link xmore" onClick={() => setAllExtras(false)}>{t('Show only the suggested extras')}</button>
+                      )}
+                    </>
                   )
-                })}
+                })()}
               </Section>
 
               <Section title={t('Driver')} open={open.driver} onToggle={() => toggle('driver')} cur={driver.first ? `${driver.first} ${driver.last}` : t('Needed to book')}>
