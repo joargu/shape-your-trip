@@ -193,7 +193,7 @@ export default function App() {
         <Review key={offer.offer_id} offer={offer} search={search} trip={trip} want={want} onBack={() => go('cars')} onExpired={() => { setOffer(null); setNotice(t('Your booking session expired, so the price is no longer held. Please choose your car again.')); setScreen('cars'); window.scrollTo(0, 0) }} onDone={(d) => { setDone(d); setScreen('done'); window.scrollTo(0, 0) }} />
       )}
       {screen === 'done' && done && <Done data={done} onRestart={restart} />}
-      <AskDock text={text} onText={setText} screen={screen} trip={trip} search={search} />
+      <AskDock text={text} onText={setText} screen={screen} trip={trip} search={search} want={want} />
     </div>
   )
 }
