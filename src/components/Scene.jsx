@@ -111,44 +111,47 @@ function Person({ x, y, child, driver, seat, onClick }) {
   )
 }
 
-// A dog asleep on its back, seen from above: head tilted to one side with closed eyes and a
-// floppy ear spread out, front paws curled up, back legs splayed with the pads showing, and a tail.
-// It lies across the car; u runs along the dog (head first), v across it.
+// A dog lying on its belly, seen from straight above: one smooth outline (head, shoulders, body,
+// rump), floppy ears, back feet peeking out and a long tail curving to one side.
+// It lies across the car; u runs along the dog (nose first), v across it.
 function Dog({ cx, cy, len, wid }) {
-  const a = Math.min(len * 0.2, wid * 0.62) // half the body length
-  const b = Math.min(wid * 0.2, a * 0.5) // half the body width
-  const hr = b * 1.02 // head radius
-  const hu = -a - hr * 0.45 // head centre
-  const leg = b * 0.5 // leg thickness
-  const at = (u, v) => `${cx + v} ${cy + u}` // dog frame -> lengthwise car coordinates
-  const ellipse = (u, v, ru, rv) => `M${at(u - ru, v)} Q${at(u - ru, v + rv)} ${at(u, v + rv)} Q${at(u + ru, v + rv)} ${at(u + ru, v)} Q${at(u + ru, v - rv)} ${at(u, v - rv)} Q${at(u - ru, v - rv)} ${at(u - ru, v)} Z`
+  const L = Math.min(len * 0.62, wid * 1.25) // nose to rump
+  const c = cx
+  const m = cy - L * 0.07 // shift forward so the tail fits too
+  const at = (u, v) => `${c + v * L} ${m + u * L}` // dog frame (in body lengths) -> lengthwise car coordinates
   const w = (d) => wobble(d, WOBBLE)
-  // Legs and tail are outlined tubes: a wide white stroke with a narrower dark one on top.
-  const limbs = [-1, 1].flatMap((sd) => [
-      `M${at(-a * 0.55, sd * b * 0.5)} Q${at(-a * 0.75, sd * b * 1.55)} ${at(-a * 0.35, sd * b * 1.2)}`, // front leg, paw folded on the chest
-      `M${at(a * 0.5, sd * b * 0.5)} Q${at(a * 0.35, sd * b * 1.9)} ${at(a * 0.95, sd * b * 1.85)}`, // back leg, splayed
-  ]).map(w)
-  const tail = w(`M${at(a * 0.9, 0)} Q${at(a + b * 0.9, -b * 0.15)} ${at(a + b * 1.15, b * 0.6)}`)
-  const pads = [-1, 1].flatMap((sd) => [[a * 0.95, sd * b * 1.85], [-a * 0.35, sd * b * 1.2]])
-  const sv = hr * 0.45 // the head is turned a little to one side
+  // Right side from nose to rump, then the same mirrored back to the nose.
+  const side = [
+    [[-0.56, 0.045], [-0.5, 0.055]], // snout
+    [[-0.44, 0.06], [-0.41, 0.11]], // cheeks
+    [[-0.38, 0.135], [-0.33, 0.12]], // back of the head
+    [[-0.3, 0.1], [-0.27, 0.11]], // neck
+    [[-0.23, 0.185], [-0.12, 0.185]], // shoulders
+    [[0.12, 0.19], [0.28, 0.15]], // body
+    [[0.42, 0.12], [0.42, 0]], // rump
+  ]
+  const right = side.map(([q, p]) => `Q${at(q[0], q[1])} ${at(p[0], p[1])}`).join(' ')
+  const back = [...side].reverse().map(([q], i, arr) => {
+    const p = i + 1 < arr.length ? arr[i + 1][1] : [-0.56, 0]
+    return `Q${at(q[0], -q[1])} ${at(p[0], -p[1])}`
+  }).join(' ')
+  const outline = `M${at(-0.56, 0)} ${right} ${back} Z`
+  const tail = w(`M${at(0.38, 0)} Q${at(0.56, 0.02)} ${at(0.6, -0.1)} Q${at(0.64, -0.22)} ${at(0.56, -0.3)}`)
+  const foot = (sd) => w(`M${at(0.22, sd * 0.14)} Q${at(0.25, sd * 0.24)} ${at(0.34, sd * 0.22)} Q${at(0.4, sd * 0.17)} ${at(0.34, sd * 0.1)}`)
+  // Floppy ears hang flat along the sides of the head, past its outline.
+  const ear = (sd) => w(`M${at(-0.42, sd * 0.06)} Q${at(-0.43, sd * 0.17)} ${at(-0.34, sd * 0.19)} Q${at(-0.26, sd * 0.2)} ${at(-0.28, sd * 0.13)} Q${at(-0.33, sd * 0.06)} ${at(-0.42, sd * 0.06)} Z`)
+  // Front legs stretched forward beside the head, as a dog lies.
+  const frontLeg = (sd) => w(`M${at(-0.16, sd * 0.13)} Q${at(-0.3, sd * 0.2)} ${at(-0.47, sd * 0.17)}`)
   return (
     <g className="dog">
-      <path d={tail} className="dog-tube-out" style={{ strokeWidth: leg * 0.7 + 4 }} />
-      <path d={tail} className="dog-tube-in" style={{ strokeWidth: leg * 0.7 }} />
-      {limbs.map((d, i) => <path key={i} d={d} className="dog-tube-out" style={{ strokeWidth: leg + 4 }} />)}
-      {limbs.map((d, i) => <path key={i} d={d} className="dog-tube-in" style={{ strokeWidth: leg }} />)}
-      {pads.map(([u, v], i) => <circle key={i} cx={cx + v} cy={cy + u} r={leg * 0.3} className="dog-pad" />)}
-      <path d={w(ellipse(0, 0, a, b))} className="dog-fill" />
-      {/* soft chest line where the lighter belly fur starts */}
-      <path d={w(`M${at(-a * 0.45, -b * 0.55)} Q${at(-a * 0.25, 0)} ${at(-a * 0.45, b * 0.55)}`)} className="dog-eye" />
-      {/* the floppy ear spread out on the floor beside the head */}
-      <path d={w(`M${at(hu - hr * 0.45, -hr * 0.4)} Q${at(hu - hr * 0.6, -hr * 1.5)} ${at(hu + hr * 0.1, -hr * 1.95)} Q${at(hu + hr * 0.8, -hr * 2.2)} ${at(hu + hr * 0.95, -hr * 1.55)} Q${at(hu + hr * 0.95, -hr * 0.8)} ${at(hu + hr * 0.45, -hr * 0.4)} Z`)} className="dog-ear" />
-      <path d={w(ellipse(hu, sv * 0.5, hr, hr * 0.95))} className="dog-fill" />
-      <path d={w(ellipse(hu - hr * 0.85, sv, hr * 0.5, hr * 0.42))} className="dog-fill" />
-      <ellipse cx={cx + sv} cy={cy + hu - hr * 1.3} rx={hr * 0.26} ry={hr * 0.18} className="dog-nose" />
-      {[-1, 1].map((sd) => (
-        <path key={sd} d={`M${at(hu - hr * 0.2, sv * 0.5 + sd * hr * 0.38 - hr * 0.13)} Q${at(hu - hr * 0.02, sv * 0.5 + sd * hr * 0.38)} ${at(hu - hr * 0.2, sv * 0.5 + sd * hr * 0.38 + hr * 0.13)}`} className="dog-eye" />
-      ))}
+      <path d={tail} className="dog-tube-out" style={{ strokeWidth: L * 0.05 + 4 }} />
+      <path d={tail} className="dog-tube-in" style={{ strokeWidth: L * 0.05 }} />
+      {[-1, 1].map((sd) => <path key={sd} d={foot(sd)} className="dog-fill" />)}
+      {[-1, 1].map((sd) => <path key={sd} d={frontLeg(sd)} className="dog-tube-out" style={{ strokeWidth: L * 0.075 + 4 }} />)}
+      {[-1, 1].map((sd) => <path key={sd} d={frontLeg(sd)} className="dog-tube-in" style={{ strokeWidth: L * 0.075 }} />)}
+      <path d={w(outline)} className="dog-fill" />
+      {[-1, 1].map((sd) => <path key={sd} d={ear(sd)} className="dog-ear" />)}
+      <ellipse cx={c} cy={m - L * 0.545} rx={L * 0.035} ry={L * 0.024} className="dog-nose" />
     </g>
   )
 }

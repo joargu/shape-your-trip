@@ -24,7 +24,6 @@ const INK = '#ece7df'
 const BG = '#161513' // the page colour behind the drawing
 const CYAN = '#2fb8d6'
 const SUN = '#f2bf1a'
-const RED = '#d9483b'
 
 // u runs along the road (toward the front right), v across it (toward the viewer).
 const iso = (u, v) => [CX + (u - v) * COS, CY + (u + v) * 0.5]
@@ -417,11 +416,11 @@ export default function IsoScene({ trip, resolved, children, allAboard = false, 
           {mode === 'beach' && <g><Palm at={[314, 237]} scale={1.6} /><Shell at={[36, 194]} /><Shell at={[44, 226]} /></g>}
           {(mode === 'business' || !mode) && (() => { const [x, y, k] = HILLS.trees[2]; return <RoundTree at={[x, y]} scale={k} /> })()}
 
-          {/* Bags that don't fit */}
+          {/* Bags that don't fit, left on the ground beside the car */}
           {bagSpots.map((b, i) => {
             const [x, y] = b.at
             const h = b.kind === 'large' ? 12 : 8
-            return <path key={i} stroke={RED} d={wobble(`M${x - 6} ${y} h12 v-${h} h-12 z M${x - 2} ${y - h} v-3 h4 v3`)} />
+            return <path key={i} fill={BG} d={wobble(`M${x - 6} ${y} h12 v-${h} h-12 z M${x - 2} ${y - h} v-3 h4 v3`)} />
           })}
         </g>
 
