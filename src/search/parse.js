@@ -126,6 +126,7 @@ export function parse(text, today = new Date(), lang = getLang()) {
     place: defaultPlace(lang), from: iso(addDays(today, 1)), to: '', time: '10:00',
     party: {}, // only the fields that were mentioned
     want: { group: '', electric: false, noEv: false, hybrid: false, trans: '', cheapest: false, bags4: false },
+    prefs: {}, // comfort and flexibility wishes, for suggesting extras (see trip/suggestExtras.js)
     bagsWhy: '',
     assumed,
   }
@@ -147,9 +148,10 @@ export function parse(text, today = new Date(), lang = getLang()) {
   let len = 1
   let explicit = false
   const WORDS = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4, 'fünf': 5, sechs: 6, sieben: 7 }
-  const forDays = /\b(?:for\s+|für\s+)?(\d+|a|one|two|three|four|five|six|seven|ein|eine|einen|zwei|drei|vier|fünf|sechs|sieben)[ -](day|night|week|tag|nacht|nächt|woche(?!nend))[a-zäöüß]*(?!\s*(?:from|ago))/.exec(masked)
+  const forDays = /\b(?:for\s+|für\s+)?(\d+|a|one|two|three|four|five|six|seven|ein|eine|einen|zwei|drei|vier|fünf|sechs|sieben)[ -](day|night|week|month|tag|nacht|nächt|woche(?!nend)|monat)[a-zäöüß]*(?!\s*(?:from|ago))/.exec(masked)
   if (forDays && !/\b(?:in|im)\s*$/.test(masked.slice(0, forDays.index))) {
-    len = (WORDS[forDays[1]] ?? +forDays[1]) * (/^w/.test(forDays[2]) ? 7 : 1); explicit = true
+    const unit = /^w/.test(forDays[2]) ? 7 : /^mon/.test(forDays[2]) ? 30 : 1 // a month counts as 30 days
+    len = (WORDS[forDays[1]] ?? +forDays[1]) * unit; explicit = true
   }
   if (dates.length) {
     out.from = iso(dates[0]); explicit = true
@@ -211,5 +213,14 @@ export function parse(text, today = new Date(), lang = getLang()) {
   if (/automatic|automatik|automatisch/.test(s)) out.want.trans = 'automatic'
   if (/manual|manuell|schalt/.test(s)) out.want.trans = 'manual'
   if (/cheap|günstig|billig|preiswert/.test(s)) out.want.cheapest = true
+
+  // Comfort and flexibility: these don't filter cars, they decide which extras get suggested.
+  const prefs = {}
+  if (/flexib|cancel|plans? (might|may|could|can) change|not (sure|certain) yet|storn|absag|pläne (können|könnten) sich ändern|falls sich pläne ändern/.test(s)) prefs.flexible = true
+  if (/skip the (queue|line)|no (queue|waiting)|without (queue|waiting)|(quick|fast) pick-?up|priority|in a hurry|ohne (warten|schlange|anstehen)|schnelle abholung|priorit/.test(s)) prefs.fast = true
+  if (/(no|without|skip|don'?t want to|not) (refuel|refill|fuel stop|filling up)|prepaid fuel|ohne (nach)?tanken|nicht (voll|nach)?tanken/.test(s)) prefs.noRefuel = true
+  if (/terminal|catch (a|my|our) flight|before (my|our|the) flight|vor dem (rück)?flug/.test(s)) prefs.terminal = true
+  if (/stress-? ?free|relax|comfort|hassle-? ?free|stressfrei|entspannt|bequem|komfort/.test(s)) Object.assign(prefs, { fast: true, noRefuel: true })
+  out.prefs = prefs
   return out
 }

@@ -12,6 +12,8 @@ const EXAMPLES = [
   ['Automatic, 2 days', 'Automatic car at Munich Airport tomorrow 9am for 2 days'],
   ['Not electric, lots of luggage', 'Not electric, lots of luggage, Munich Airport next weekend'],
   ['Hybrid SUV (no place or date)', 'Hybrid SUV for 5 people'],
+  ['Long rental, might end early', 'SUV at Munich Airport from 1 February for 2 months, flexible in case our plans change'],
+  ['Stress-free airport trip', 'Stress-free trip from Munich Airport next weekend, skip the queue and drop off at the terminal'],
 ]
 const PLACES = ['Munich Airport', 'Munich Central Station', 'Berlin Airport', 'Frankfurt Airport', 'Hamburg Airport', 'Stuttgart Airport', 'Cologne Airport', 'Vienna Airport', 'Zurich Airport']
 
@@ -166,6 +168,9 @@ export default function Search({ text, onText, search, setSearch, want, setWant,
           {want.hybrid && <Chip onRemove={off('hybrid')}><b>{t('Hybrid')}</b></Chip>}
           {want.trans && <Chip onRemove={off('trans', '')}><b>{want.trans === 'manual' ? t('Manual') : t('Automatic')}</b></Chip>}
           {want.cheapest && <Chip onRemove={off('cheapest')}><b>{t('Cheapest first')}</b></Chip>}
+          {[['flexible', 'Flexible booking'], ['fast', 'Quick pickup'], ['terminal', 'Drop-off at the terminal'], ['noRefuel', 'No refuelling']].map(([k, label]) => trip.prefs?.[k] && (
+            <Chip key={k} cls="wish" onRemove={() => edit({ prefs: { ...trip.prefs, [k]: false } })}><b>{t(label)}</b></Chip>
+          ))}
           {search.assumed.size > 0 && <span className="legend">{t('Dashed chips weren’t in your message, so we filled in a default. Tap to change.')}</span>}
         </div>
       </form>

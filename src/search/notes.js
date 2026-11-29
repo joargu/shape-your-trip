@@ -7,6 +7,14 @@ import { tripExtras } from '../trip/suggestExtras.js'
 // The assistant's messages: what changed between two snapshots of { trip, search, want },
 // whether from typing or from the + / − buttons. Each message is { text, kind }.
 
+// Wishes that don't filter cars but steer the suggested extras.
+const wishes = (p = {}, t) => [
+  p.flexible && t('Flexible booking'),
+  p.fast && t('Quick pickup'),
+  p.terminal && t('Drop-off at the terminal'),
+  p.noRefuel && t('No refuelling before you return it'),
+].filter(Boolean)
+
 const filters = (w, t) => [
   w.group && t('Car type: {group}', { group: t(GROUP_LABEL[w.group]) }),
   w.electric && t('Electric cars only'),
@@ -39,10 +47,12 @@ export function changeNotes(a, b, t) {
   if (ta.skis !== tb.skis) say(tb.skis ? plural(tb.skis, '1 pair of skis', '{n} pairs of skis') : t('No skis'))
   if (ta.dog !== tb.dog) say(tb.dog ? t('Your dog is coming along') : t('No dog'))
 
-  const fa = filters(a.want, t)
-  const fb = filters(b.want, t)
+  const fa = [...filters(a.want, t), ...wishes(a.trip.prefs, t)]
+  const fb = [...filters(b.want, t), ...wishes(b.trip.prefs, t)]
   fb.filter((f) => !fa.includes(f)).forEach(say)
   fa.filter((f) => !fb.includes(f)).forEach((f) => say(t('No longer: {filter}', { filter: f })))
+  // Flexible: what's true for every booking here.
+  if (b.trip.prefs?.flexible && !a.trip.prefs?.flexible) say(t('Nothing is charged now. You pay at pickup.'))
 
   // Extras that have just become worth adding.
   const ea = tripExtras(ta, a.search, t).map((x) => x.name)

@@ -1,10 +1,18 @@
 import { AGE_GROUPS, childrenBySeat, seatKindOf } from './childSeats.js'
+import { dayCount } from '../search/parse.js'
 
 // Which of Sixt's extras this trip points to, and why. Used on Review & book to put the few that
 // matter at the top, so nobody has to read through all ~20 extras. Nothing is pre-selected.
 // Codes are Sixt's (see EXTRA_GROUPS in Review.jsx).
 
 const KIDS = ['CS', 'BS', 'BO']
+
+// Sixt's cancellation extras are notice periods for long rentals ("Monthly cancellation" lets you end a
+// rental of several months month by month). They only make sense from about a month on; for a normal
+// trip they don't help if plans change (and nothing is charged before pickup anyway).
+const LONG_RENTAL_DAYS = 28
+const longRental = (search) => !!search?.from && !!search?.to && dayCount(search.from, search.to) >= LONG_RENTAL_DAYS
+const isMonthlyCancel = (a) => /monthly|monatlich/i.test(`${a.title || a.name || ''}`)
 
 // Snowy roads are likely from November to April.
 const wintry = (isoDate) => { const m = Number((isoDate || '').slice(5, 7)); return m >= 11 || (m >= 1 && m <= 4) }
@@ -22,6 +30,11 @@ export function reasonFor(addon, { trip, search }, t) {
   if (code === 'SR' && trip.skis > 0) return t('For your skis')
   if (code === 'SC' && wintry(search?.from) && trip.skis > 0) return t('For snowy roads in winter')
   if (code === 'AD' && trip.adults >= 2) return t('If someone else drives too')
+  const prefs = trip.prefs || {}
+  if (isMonthlyCancel(addon) && prefs.flexible && longRental(search)) return t('If you need to end it early')
+  if (code === 'M1' && prefs.fast) return t('Skip the queue at pickup')
+  if (code === 'C2' && prefs.terminal) return t('Drop off right at the terminal')
+  if (code === 'FF' && prefs.noRefuel) return t('Return it without refuelling')
   return ''
 }
 
@@ -38,5 +51,10 @@ export function tripExtras(trip, search, t) {
   if (trip.skis > 0) out.push({ name: t('Ski rack'), reason: t('For your skis') })
   if (trip.skis > 0 && wintry(search?.from)) out.push({ name: t('Snow chains'), reason: t('For snowy roads in winter') })
   if (trip.adults >= 2) out.push({ name: t('Additional driver'), reason: t('If someone else drives too') })
+  const prefs = trip.prefs || {}
+  if (prefs.flexible && longRental(search)) out.push({ name: t('Monthly cancellation'), reason: t('If you need to end it early') })
+  if (prefs.fast) out.push({ name: t('Priority service'), reason: t('Skip the queue at pickup') })
+  if (prefs.terminal) out.push({ name: t('Terminal drop-off'), reason: t('Drop off right at the terminal') })
+  if (prefs.noRefuel) out.push({ name: t('Refuelling service'), reason: t('Return it without refuelling') })
   return out
 }

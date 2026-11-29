@@ -100,6 +100,7 @@ export default function App() {
         if (large != null) patch.luggage = { large, carry: 0 }
         if (skis != null) patch.skis = skis
         if (dog) patch.dog = true
+        patch.prefs = p.prefs
         return applyPatch(tr, patch)
       })
     }, 350)

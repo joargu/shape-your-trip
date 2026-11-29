@@ -22,6 +22,7 @@ export const initialTrip = {
   kmChoice: null, // null = follow recommendation, true/false = customer's choice
   flex: false,
   extras: {}, // { extraId: true/false } customer overrides
+  prefs: {}, // comfort and flexibility wishes from the typed text: { flexible, fast, noRefuel, terminal }
 }
 
 // Merge a partial update into the trip. Arrays are replaced, small objects merged.
