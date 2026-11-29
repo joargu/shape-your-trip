@@ -127,6 +127,7 @@ export function parse(text, today = new Date(), lang = getLang()) {
     party: {}, // only the fields that were mentioned
     want: { group: '', electric: false, noEv: false, hybrid: false, trans: '', cheapest: false, bags4: false },
     prefs: {}, // comfort and flexibility wishes, for suggesting extras (see trip/suggestExtras.js)
+    scene: '', // 'beach' | 'business' | '': the scenery of the "Your trip" picture in summer
     bagsWhy: '',
     assumed,
   }
@@ -222,5 +223,9 @@ export function parse(text, today = new Date(), lang = getLang()) {
   if (/terminal|catch (a|my|our) flight|before (my|our|the) flight|vor dem (rück)?flug/.test(s)) prefs.terminal = true
   if (/stress-? ?free|relax|comfort|hassle-? ?free|stressfrei|entspannt|bequem|komfort/.test(s)) Object.assign(prefs, { fast: true, noRefuel: true })
   out.prefs = prefs
+
+  // Scenery for the picture (winter dates still show snow).
+  if (/beach|seaside|by the sea|coast|strand|\bmeer\b|am meer|küste/.test(s)) out.scene = 'beach'
+  else if (/business|meeting|conference|client|geschäftsreise|dienstreise|geschäftlich|\btermine?\b|konferenz|kundentermin/.test(s)) out.scene = 'business'
   return out
 }

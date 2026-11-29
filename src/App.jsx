@@ -98,6 +98,7 @@ export default function App() {
         if (skis != null) patch.skis = skis
         if (dog) patch.dog = true
         patch.prefs = p.prefs
+        patch.mode = p.scene || null
         return applyPatch(tr, patch)
       })
     }, 350)

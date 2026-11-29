@@ -161,7 +161,7 @@ export default function Cars({ onAdd, onRemove, season, loc, resolved, onEditTri
           <div className="combo-cols">
             <div className="combo-left">
               <div className="eyebrow">{t('Your trip')}</div>
-              <TripView bare onChoose={pickedOffer && !live.resolved?.noCarFits ? () => onPick(pickedOffer) : undefined} season={season} trip={trip} live={live} days={days} onEdit={onEditTrip} />
+              <TripView bare onChoose={pickedOffer && !live.resolved?.noCarFits ? () => onPick(pickedOffer) : undefined} season={season} place={`${loc?.title || ''} ${search.place}`} trip={trip} live={live} days={days} onEdit={onEditTrip} />
             </div>
             <div className="combo-right">
               <div className="eyebrow">{t('Your car, seen from above')}</div>

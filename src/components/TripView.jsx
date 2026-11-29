@@ -9,16 +9,21 @@ import { t } from '../i18n.js'
 // To move it to another screen, move the <TripView ... /> line.
 // live comes from useLiveCar (trip/liveCar.js): the selected Sixt car and the others that fit.
 // onEdit(patch) changes the trip (used to undo); days is the rental length, for rough prices.
-export default function TripView({ trip, live, days, onEdit, season, onChoose, bare = false }) {
+// A branch in a city centre (a main station, downtown) gets the city skyline instead of hills.
+const CITY_BRANCH = /central station|main station|hauptbahnhof|\bhbf\b|downtown|city cent|innenstadt|zentrum|city\b/i
+
+// place: the pickup branch's name, which picks the summer scenery together with the typed text.
+export default function TripView({ trip, live, days, onEdit, season, place = '', onChoose, bare = false }) {
   const { resolved, state } = live
   // Warn only once Sixt has answered (or can't be reached), not while it's still looking.
   const noCarFits = !!resolved.noCarFits && state !== 'loading'
 
   const view = useMemo(() => ({
-    // The season (from the dates, see App.jsx) sets the landscape: snow in winter, the summer scene otherwise (or the beach if chosen).
-    trip: { ...trip, mode: season === 'winter' ? 'winter' : (trip.mode === 'beach' ? 'beach' : null) },
+    // Scenery: snow in winter (from the dates, see App.jsx). Otherwise the beach or a city skyline
+    // when the typed text mentions one (trip.mode), a skyline for a city-centre branch, else hills.
+    trip: { ...trip, mode: season === 'winter' ? 'winter' : trip.mode === 'beach' ? 'beach' : (trip.mode === 'business' || CITY_BRANCH.test(place)) ? 'business' : null },
     resolved: { ...resolved, car: { ...resolved.car, ...isoFor(resolved.car) }, noCarFits },
-  }), [trip, resolved, noCarFits, season])
+  }), [trip, resolved, noCarFits, season, place])
 
   // The last trip that fit in one car, so "Undo" can put it back.
   const lastFit = useRef(trip)
